@@ -214,6 +214,7 @@ kbd{font:600 12px var(--body);padding:1px 6px;border:1px solid var(--line);borde
 .volgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
 .setgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 10px}
 .setgrid .btn{margin:0}
+.setgrid .btn.solo{grid-column:span 2;justify-self:center;width:calc(50% - 5px)}
 @media (max-width:520px){.volgrid{grid-template-columns:1fr}}
 </style>
 
@@ -1115,10 +1116,10 @@ function startMatch(chIdx,ch2,cb,two,lvl){
   const cpu=newPlayer(1,clash?Object.assign({},CH[ch2],{alt:true}):CH[ch2]);
   if(!two){cpu.lvl=lvl;cpu.ai=freshAI()}
   st={p:[you,cpu],ball:{x:W/2,y:200,vx:0,vy:0,state:'held',owner:null,shot:null,noPick:null,t:0},
-    phase:'count',pt:3.2,time:MATCH,pickup:pickup,sc:15,ot:false,msgs:[],cb,two:!!two,paused:false,shake:0,trail:[],concede:null,excite:.2,cheerLvl:0,crunch:false,tipNext:false,tip:null,missBy:null,run:{idx:-1,pts:0},flash:0,banner:null};
+    phase:'count',pt:3.2,time:MATCH,pickup:pickup,sclock:pickup||shotClockOn,sc:15,ot:false,msgs:[],cb,two:!!two,paused:false,shake:0,trail:[],concede:null,excite:.2,cheerLvl:0,crunch:false,tipNext:false,tip:null,missBy:null,run:{idx:-1,pts:0},flash:0,banner:null};
   document.getElementById('pause').textContent='Pause';document.getElementById('pause').hidden=false;
   /* pickup: the pause pill sits under the shot clock */
-  document.getElementById('pause').style.top=pickup?'21.5%':'';
+  document.getElementById('pause').style.top='';
   showBinds();
   /* the controls panel closes itself after a few seconds, so it does not stay over the court */
   const bindCur=st;setTimeout(()=>{if(st===bindCur)hideBinds()},6000);
@@ -1556,7 +1557,7 @@ function blockBall(o,sh,label,cx,cy,bull){
   /* a foul called on this shot still counts: the free throws are queued before the shot is cleared */
   const fs=b.shot;
   if(fs&&fs.foul&&!fs.ft&&!fs.scored&&!st.ftPending&&!st.redo){if(st.pickup)st.redo=sh;else st.ftPending={p:sh,n:fs.pts===3?3:2};st.phase='goal';st.pt=1.2}
-  st.missBy=sh;b.shot=null;tkGain(sh,'miss');
+  st.missBy=sh;st.blocked=true;b.shot=null;tkGain(sh,'miss');
   o.stat.blk++;tkGain(o,'blk');
   /* an ultra-rare snatch: a bullseye hit near the top of the jump, about 8% (a little more for elite blockers). The ball goes straight into his hands */
   if(bull){
@@ -1722,7 +1723,7 @@ function stepBall(dt,live){
     const hb=handBox(o),cx=hb.x;
     if(Math.hypot(b.x-hb.x,b.y-hb.y)<hb.r+R){
       s.gt=true;st.banner={text:'GOALTENDING',col:'#ffd166',t:0};msg('GOALTENDING',b.x,b.y-40,'#ffd166');sfxWhistle();
-      if(st.pickup){st.sc=15;st.orebs=0}  /* pickup: the call resets the shot clock, like a foul */
+      if(st.sclock){st.sc=15;st.orebs=0}  /* pickup: the call resets the shot clock, like a foul */
       b.vx=(b.x>=cx?1:-1)*150;b.vy=-Math.abs(b.vy)*.3-60;b.noPick={p:o,t:.25};
       scoreShot(s);
       return true;
@@ -1807,7 +1808,7 @@ function celebrateScore(s,p){
 }
 function scoreShot(s){
   /* pickup: a make restarts the shot clock, the scorer gets it right back (make it, take it) */
-  if(st.pickup){st.sc=15;st.orebs=0}
+  if(st.sclock){st.sc=15;st.orebs=0}
   const p=s.by,h=hoops[p.atk];
   /* pickup scoring: twos are 1 point, threes are 2 */
   const gp=st.pickup?(s.pts===3?2:1):s.pts;
@@ -1939,14 +1940,20 @@ function update(dt){
   if(st.phase==='play'){
     if(st.ftWait>0)st.ftWait=Math.max(0,st.ftWait-dt);
     /* pickup shot clock: 15 seconds to get a shot off. It restarts whenever the ball changes hands; running out is a turnover */
-    if(st.pickup&&!st.ft){
+    /* a regular-game shot clock only runs while it is shown (shot clock below the game clock); otherwise it sits at 15 and does nothing.
+       During free throws it stays at 15 and starts again after the last one */
+    const scRun=st.sclock&&(st.pickup||st.sc<st.time);
+    if(st.sclock&&(st.ft||!scRun))st.sc=15;
+    if(scRun&&!st.ft){
       /* possession changes: a steal or an opponent's rebound resets to 15; rebounding your own miss resets to 10, then 5, then 5 */
       const ow=st.ball.owner;
       /* a new possession starts when the ball is gained: a different owner, or a held ball coming back from the air or loose */
       if(ow&&(ow!==st.lastPoss||st.prevState!=='held')){
         /* your own airball (never touched the rim) does not reset: the clock keeps ticking */
-        if(st.prevState==='loose'&&ow===st.shotBy){if(st.shotRim){st.orebs=(st.orebs||0)+1;st.sc=st.orebs===1?10:5}}
+        /* the shooter getting a blocked ball back is treated like an airball: no reset, the clock keeps counting */
+        if(st.prevState==='loose'&&ow===st.shotBy){if(st.shotRim&&!st.blocked){st.orebs=(st.orebs||0)+1;st.sc=st.orebs===1?10:5}}
         else{st.orebs=0;st.sc=15}
+        st.blocked=false;
         st.lastPoss=ow;
       }
       st.prevState=st.ball.state;
@@ -2674,7 +2681,11 @@ function drawHUD(){
   /* the last 10 seconds of a normal game show tenths */
   if(st.pickup)ctx.fillText('TO '+PICKUP_TO,W/2,43);else if(st.time<10)ctx.fillText(Math.max(0,st.time).toFixed(1),W/2,43);else ctx.fillText(Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'),W/2,43);
   /* the shot clock stays on screen the whole time in pickup */
-  if(st.pickup&&st.phase!=='over'){const v=st.phase==='play'?st.sc:15;ctx.fillStyle='rgba(8,16,26,.7)';ctx.beginPath();ctx.roundRect(W/2-30,58,60,30,8);ctx.fill();ctx.fillStyle=st.sc<=5?'#ff3b3b':'#ffb347';ctx.font='700 22px Barlow Condensed, Arial Narrow, sans-serif';ctx.fillText(v<5?Math.max(0,v).toFixed(1):String(Math.ceil(v)),W/2,80)}
+  /* the pause/quit button drops below the shot clock box while that box is showing */
+  /* a regular-game shot clock shows only while its value is below the game clock */
+  const scShown=!!(st.sclock&&st.phase!=='over'&&(st.pickup||st.ft||st.sc<st.time));
+  {const pbEl=document.getElementById('pause'),pbTop=scShown?'21.5%':'';if(pbEl.style.top!==pbTop)pbEl.style.top=pbTop}
+  if(scShown){const v=st.phase==='play'?st.sc:15;ctx.fillStyle='rgba(8,16,26,.7)';ctx.beginPath();ctx.roundRect(W/2-30,58,60,30,8);ctx.fill();ctx.fillStyle=st.sc<=5?'#ff3b3b':'#ffb347';ctx.font='700 22px Barlow Condensed, Arial Narrow, sans-serif';ctx.fillText(v<5?Math.max(0,v).toFixed(1):String(Math.ceil(v)),W/2,80)}
   if(st.ot){ctx.font='700 13px Inter, sans-serif';ctx.fillStyle='#ffb347';ctx.fillText('OVERTIME',W/2,64)}
   /* the overtime fade: the whole scene fades out and back in (see the canvas opacity in draw) */
   if(st.otFade>0)st.otFade=Math.max(0,st.otFade-drawDt*.6);
@@ -2749,6 +2760,8 @@ let foulsOn=true;
 let advFake=false;
 /* pickup mode (experimental, off by default): make-it-take-it games to 11 (twos 1, threes 2) with no clock; a foul on a miss restarts the possession instead of free throws, a foul on a make changes nothing */
 let pickup=false;const PICKUP_TO=11;
+/* shot clock setting for regular games (always on in pickup) */
+let shotClockOn=false;
 /* performance mode (off by default): no bloom, still nets and rims, a plain crowd, and no particles */
 let perf=false;
 /* where the settings screen returns to: the home menu, or the pause menu */
@@ -2772,6 +2785,7 @@ function settingsScreen(){
   <button class="btn" data-act="advfake" type="button">Adv pump fake: ${advFake?'On':'Off'}</button>
   <button class="btn" data-act="fouls" type="button">Fouls: ${foulsOn?'On':'Off'}</button>
   <button class="btn" data-act="pickup" type="button">Pickup: ${pickup?'On':'Off'}</button>
+  <button class="btn solo" data-act="sclock" type="button"${pickup?' disabled':''}>Shot clock: ${pickup||shotClockOn?'On':'Off'}</button>
   </div>
   <button class="btn" data-act="${settingsFrom==='pause'?'pauseback':'home'}" type="button">Back</button></div>`);
 }
@@ -3130,6 +3144,7 @@ scr.addEventListener('click',e=>{
   else if(act==='home')homeScreen();
   else if(act==='advfake'){advFake=!advFake;settingsScreen()}
   else if(act==='pickup'){pickup=!pickup;settingsScreen()}
+  else if(act==='sclock'){if(!pickup)shotClockOn=!shotClockOn;settingsScreen()}
   else if(act==='perf'){perf=!perf;settingsScreen()}
   else if(act==='fouls'){foulsOn=!foulsOn;settingsScreen()}
   else if(act==='settings'){settingsFrom='home';settingsScreen()}
@@ -3515,11 +3530,11 @@ function netEvent(ev){
   else if(ev.type==='error')netEnded('Lost connection to the room.');
 }
 /* pk: the host's Pickup setting, so both players start under the same rules */
-function netBegin(a,b,pk){
+function netBegin(a,b,pk,sk){
   const me=net;if(!me)return;
-  const keep=pickup;pickup=!!pk;
+  const keep=pickup,keepS=shotClockOn;pickup=!!pk;shotClockOn=!!sk;
   startMatch(a,b,netOnEnd,true);
-  pickup=keep;
+  pickup=keep;shotClockOn=keepS;
   const pb=document.getElementById('pause');pb.textContent='Quit';pb.hidden=false;
   me.started=true;me.over=false;me.buf=[];fxOut=[];
   if(!me.timers.length)me.timers.push(setInterval(netTick,me.role==='host'?33:25));
@@ -3541,13 +3556,13 @@ function netSetReady(v){
 function netMaybeStart(){
   const me=net;
   if(!me||me.role!=='host'||me.started||!me.myReady||!me.oppReady)return;
-  me.room.send({t:'start',ch:flow.ch,ch2:flow.ch2,pk:pickup}).catch(()=>{});
-  netBegin(flow.ch,flow.ch2,pickup);
+  me.room.send({t:'start',ch:flow.ch,ch2:flow.ch2,pk:pickup,sk:shotClockOn}).catch(()=>{});
+  netBegin(flow.ch,flow.ch2,pickup,shotClockOn);
 }
 function netRematch(){
   const me=net;if(!me||me.role!=='host')return;
-  me.room.send({t:'start',ch:flow.ch,ch2:flow.ch2,pk:pickup}).catch(()=>{});
-  netBegin(flow.ch,flow.ch2,pickup);
+  me.room.send({t:'start',ch:flow.ch,ch2:flow.ch2,pk:pickup,sk:shotClockOn}).catch(()=>{});
+  netBegin(flow.ch,flow.ch2,pickup,shotClockOn);
 }
 /* host: the full match state. guest: held keys (numbered so late ones are ignored) plus one-shot actions, which are never dropped */
 function netSerialize(){
@@ -3587,7 +3602,7 @@ function netMsg(d){
   if(d.t==='pick'){flow.ch2=d.ch;if(me.role==='guest'&&d.ch===flow.ch){flow.ch=CH.findIndex((_,k)=>k!==d.ch);netSendPick()}flow.pg.op.l=teamIndexOf(d.ch);if(!st)pickScreen();return}
   if(d.t==='ready'){me.oppReady=!!d.v;if(!st)pickScreen();netMaybeStart();return}
   if(me.role==='guest'){
-    if(d.t==='start')netBegin(d.ch,d.ch2,!!d.pk);
+    if(d.t==='start')netBegin(d.ch,d.ch2,!!d.pk,!!d.sk);
     else if(d.t==='s'&&st&&me.started){
       if(d.fx&&d.fx.length)netFxApply(d.fx);
       const dn=performance.now();if(NETDBG.last)NETDBG.gap=Math.max(NETDBG.gap,dn-NETDBG.last);NETDBG.last=dn;NETDBG.n++;NETDBG.bytes+=d.s.length;
