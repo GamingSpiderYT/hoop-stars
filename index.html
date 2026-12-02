@@ -906,7 +906,7 @@ const DUNKS={
   dunk180:{dur:.48,pose:s=>({sx:Math.cos(PI*s),a1:2.6-3.2*sm(s),a2:1.8-1.4*sm(s),legs:[10,-14,-8,-12],lean:-.1*sn(PI*s)})},
   jordan:{dur:.58,pose:s=>({a1:s<.7?-.3+3.3*(s/.7):3-3.6*((s-.7)/.3),a2:.3,legs:[24,-10,-22,-16],lean:-.1*sn(PI*s)})},
   threesixty:{dur:.5,pose:s=>({sx:Math.cos(2*PI*s),a1:2.8-3.4*sm(s),a2:2,legs:[8,-14,-8,-10]})},
-  backboard:{dur:.9,pose:(s,slam)=>{
+  backboard:{dur:1.15,pose:(s,slam)=>{
     if(slam==='windmill'&&s>=.55){const k=sm(clamp((s-.55)/.45,0,1));return{a1:2.4-6.28*k,a2:.9-.4*sn(PI*k),legs:[16,-12,-14,-12],lean:-.12*sn(PI*s)}}
     return{a1:s<.5?.6+1.9*sm(s/.5):2.5-3.1*sm((s-.5)/.5),a2:s<.5?1.2:.4,legs:[16,-14,-12,-14],lean:-.12*sn(PI*s)}}}
 };
@@ -926,20 +926,22 @@ const DASHMOVES=[['spin',35],['crossover',35],['hesi',24],['bbdash',6]];
 const CLOSE_DUNKS=[['tomahawk',1],['twohand',1],['windmill',1],['reverse',1],['betweenlegs',1],['backscratch',1],['dunk180',1]];
 /* the off-the-backboard dunk is weighted up (3 times the others) */
 const LONG_DUNKS=[['jordan',1],['threesixty',1],['backboard',3]];
-/* a long dunk can only be rolled from inside the free throw line (about 214px from the hoop centre) */
-const LONG_DUNK_MAX=214;
+/* a long dunk can only be rolled from about 106 to 227px out (the near limit keeps the old 100-to-214 proportion) */
+const LONG_DUNK_MAX=227,LONG_DUNK_MIN=Math.round(LONG_DUNK_MAX*100/214);   /* near limit keeps the old 100px-to-214px proportion */
 /* the long-dunk roll is made when the player takes off, not at release. If it hits, the windup plays while the meter runs,
    and the release timing decides at the end whether the dunk goes in or rims out (see releaseShot and stepDunk). */
 function rollLong(p){
-  const dist=Math.abs(p.x-hoops[p.atk].x);
-  p.longRoll=dist<=LONG_DUNK_MAX&&dist>=100&&(p.stepShot||p.vx*p.ad>90)&&Math.random()<.05*(p.ch.dunk||1)*T(p,'dunk',1);
-  p.longStyle=pick(LONG_DUNKS);
-  if(p.longRoll)p.anim={n:'layup',t:0,d:ANIMS.layup.d};
+  const h=hoops[p.atk],dist=Math.abs(p.x-h.x);
+  p.longRoll=false;
+  if(!p.has||dist>LONG_DUNK_MAX||dist<LONG_DUNK_MIN||!(p.stepShot||p.vx*p.ad>90))return;
+  if(Math.random()<.05*(p.ch.dunk||1)*T(p,'dunk',1))
+    startDunk(p,h,pick(LONG_DUNKS),true,false);       /* the dunk starts from the floor at takeoff, so the jump is continuous */
 }
 function getPose(p){
   if(p.fall)return fallPose(p);
   const d=p.dunking;
   if(d)return DUNKS[d.style].pose(Math.min(1,d.t/d.dur),d.slam);
+  if(p.airDunk){const a=p.airDunk;return DUNKS[a.style].pose(Math.min(1,a.t/a.dur),a.slam)}
   if(p.hang>0){const k=p.hang*14;return{a1:.9,a2:.9,legs:[-4+sn(k)*5,-10,4+Math.cos(k)*5,-6]}}
   if(p.anim){const sp=ANIMS[p.anim.n];if(sp)return sp.pose(Math.min(1,p.anim.t/p.anim.d))}
   /* airborne: the arm goes up with the jump. A shooter with the ball raises it to shoot, a defender reaches up to contest */
@@ -1034,9 +1036,9 @@ function contestOf(p,o){
    Each level shrinks the shot windows a tiny bit (FROST_MAX at level 6). Any made shot clears it. Free throws neither add nor clear it.
    While a player's takeover is active frost cannot build, and starting a takeover clears any frost. */
 const FROST_MAX=.08,FROST_LV=6;
-function frostMiss(p){
+function frostMiss(p,n=1){
   if(p.tkOn)return;
-  p.ms=(p.ms||0)+1;
+  p.ms=(p.ms||0)+n;
   p.frost=clamp(p.ms-1,0,FROST_LV);
 }
 const MOM_GROUND=.35,MOM_AIR=.45,MOM_BACK=.75;
@@ -1222,7 +1224,7 @@ function stepPlayer(p,o,inp,dt,act){
   if(p.has&&p.dash>0&&p.dashDir===-p.ad)p.face=p.ad;else if(dir)p.face=dir;else if(p.has)p.face=p.ad;
   if(can&&pressedJ&&!airBefore){
     if(!ftLock){p.vy=-p.ch.jump;p.jumpX=p.x;p.toVx=p.vx;rollLong(p)}p.fakeT=0;p.fakeLock=false;p.stepReady=false;if(p.anim&&p.anim.n==='fake')p.anim=null;
-    if(p.has)p.meter={t:0,m:0,cp:contestOf(p,o)};
+    if(p.has&&!p.dunking)p.meter={t:0,m:0,cp:contestOf(p,o)};
     else if(o.fakeT>0&&Math.abs(o.x-p.x)<140&&p.dash<=0)p.bit=true;
   }
   if(p.push){p.push.t-=dt;p.vx=p.push.vx;if(p.push.t<=0)p.push=null}
@@ -1319,8 +1321,12 @@ function releaseShot(p,o){
   /* a long dunk rolled at takeoff: the release timing decides whether it goes in (a clean release) or rims out */
   if(p.longRoll&&dist<=LONG_DUNK_MAX){
     p.longRoll=false;
-    /* long dunks are rare, so a rolled long dunk always goes in (the meter is just the release) */
-    startDunk(p,h,p.longStyle||pick(LONG_DUNKS),true,false);return;
+    /* long dunks are rare, so a rolled long dunk always goes in. It flies like a layup (natural jump and body) rather than the scripted dunk body */
+    /* the body flies on its natural jump, and the chosen long-dunk style plays in the air while it does */
+    const style=p.longStyle||pick(LONG_DUNKS);
+    launch(p,{layup:true,u,sgn,anim:pick(LAYUPS),dunkIn:true});
+    p.airDunk={style,t:0,dur:99,slam:Math.random()<.5?'windmill':'twohand'};
+    return;
   }
   p.longRoll=false;
   /* a step through in the paint or early mid-range is an underhand flick: the ball leaves the hand as the arm swings up */
@@ -1388,6 +1394,8 @@ function launch(p,c){
      The path after that is simulated (gravity, rim, backboard), so a shot can go in, rim out, bank or miss. */
   let tier;
   if(c.u<=t.g)tier='green';else if(c.u<=t.y)tier='yellow';else if(c.u<=t.o)tier='orange';else tier='red';
+  /* a long dunk that was rolled at takeoff is played as a layup-style flight that always goes in */
+  if(c.dunkIn)tier='green';
   const when=c.sgn<0?'EARLY':'LATE',pre=c.layup?'LAYUP · ':'';
   const label={green:'GREEN',yellow:pre+'CLOSE · '+when,orange:pre+'OFF · '+when,red:pre+'WAY OFF · '+when}[tier];
   const col={green:'#3ddc84',yellow:'#f2c92c',orange:'#f08a24',red:'#ef4f48'}[tier];
@@ -1463,6 +1471,37 @@ function launch(p,c){
   if(!c.keepAnim&&!kept){const nm=c.anim||'jumper';p.anim={n:nm,t:0,d:ANIMS[nm].d,slow:ANIMS[nm].slow||1};announce(p,nm)}
   msg(label,p.x,p.y-120,col);sfx('tick');
 }
+/* The off-the-backboard dunk is solved before the ball is thrown. The body's jump path is fixed (it is a pure function of the dunk clock), and the ball's flight uses the
+   game's own motion (hoopContact, same substeps as simLaunch). For a grid of throw times and glass heights this runs the ball forward, samples the dunker's hand on his jump path
+   and finds the throw where the falling ball meets the hand while it is still rising. Returns {T,y1,te,dd} or null. */
+function backboardPlan(p,d,hoop,hand0){
+  const x1=hoop.bx-hoop.s*(R-8),dtf=1/60,ds=dtf/SUB,t0=d.t;
+  const handAt=sv=>{
+    const sx=p.x,sy=p.y,sh=p.has,st0=d.t,q=Math.min(1,sv),e=q*q*(3-2*q),ey=d.long?1-(1-q)*(1-q):e;
+    p.x=d.sx+(d.tx-d.sx)*e;p.y=d.sy+(d.ty-d.sy)*ey-Math.sin(Math.PI*q)*((d.long?30:14)+34*(d.pk||0));p.has=false;d.t=q*d.dur;
+    const r=handPos(p);p.x=sx;p.y=sy;p.has=sh;d.t=st0;return r;
+  };
+  let best=null;
+  for(let T=.30;T<=.66;T+=.02)for(let k=0;k<6;k++){
+    const y1=RIMY-70+k*8,b={x:hand0.x,y:hand0.y,vx:(x1-hand0.x)/T,vy:(y1-hand0.y-.5*G*T*T)/T,w:0};
+    let te=0,nextF=dtf,apex=1e9,hit=null;
+    while(te<1.3){
+      b.vy+=G*ds;b.x+=b.vx*ds;b.y+=b.vy*ds;hoopContact(b,hoop);te+=ds;
+      apex=Math.min(apex,b.y);
+      if(te>=nextF){
+        nextF+=dtf;
+        const sv=(t0+te)/d.dur;
+        if(te>T+.03&&b.vy>0&&sv<.95){
+          const h1=handAt(sv),h2=handAt(sv+.02);
+          if(h2.y<h1.y){const dd=Math.hypot(b.x-h1.x,b.y-h1.y);if(!hit||dd<hit.dd)hit={dd,te}}
+        }
+      }
+      if(b.y>FLOOR)break;
+    }
+    if(hit){const score=hit.dd+.2*Math.max(0,103-apex);if(!best||score<best.score)best={score,T,y1,te:hit.te,dd:hit.dd}}
+  }
+  return best;
+}
 function startDunk(p,h,style,long,miss){
   p.meter=null;p.face=p.ad;p.stat.fga++;
   const spec=DUNKS[style],o=st.p[1-p.idx],tx=h.x-p.ad*44;
@@ -1480,18 +1519,20 @@ function stepDunk(p,o,dt){
     const hoop=hoops[p.atk],b=st.ball;
     if(!d.thrown&&s>=.12&&p.has){
       d.thrown=true;p.has=false;
-      const hand=handPos(p),x1=hoop.bx-hoop.s*(R-8),y1=RIMY-70;
-      b.state='air';b.owner=null;b.shot=null;b.x=hand.x;b.y=hand.y;
-      /* a high arc that clears the rim and comes down on the glass above it */
-      const av=arcVel(hand.x,hand.y,x1,y1,y1-16);b.vx=av.vx;b.vy=av.vy;
+      const hand=handPos(p),x1=hoop.bx-hoop.s*(R-8);
+      /* solve the throw so the ball comes back to the hand on his jump path (see backboardPlan); a flat throw is the fallback */
+      const plan=backboardPlan(p,d,hoop,hand),T=plan?plan.T:.38,y1=plan?plan.y1:RIMY-56;
+      d.catchAt=plan?d.t+plan.te:null;
+      b.state='air';b.owner=null;b.shot=null;b.x=hand.x;b.y=hand.y;b.w=0;b.vx=(x1-hand.x)/T;b.vy=(y1-hand.y-.5*G*T*T)/T;
       b.noPick={p,t:1.2};d.dir=Math.sign(b.vx)||1;
     }
     if(d.thrown&&!d.caught){
       const hand=handPos(p);
       /* the ball is heading back toward the dunker once it has come off the glass */
       if(b.vx*d.dir<0)d.back=true;
-      const near=Math.hypot(b.x-hand.x,b.y-hand.y)<64;
-      if((d.back&&near)||s>=.8){d.caught=true;b.state='held';b.owner=p;b.vx=0;b.vy=0;p.has=true;b.noPick=null}
+      const dist=Math.hypot(b.x-hand.x,b.y-hand.y);
+      /* the body never reaches or moves off its jump path: the ball was thrown to meet the hand at the planned moment */
+      if((d.back&&dist<10)||(d.catchAt!=null&&d.t>=d.catchAt)||s>=.97){d.caught=true;b.state='held';b.owner=p;b.vx=0;b.vy=0;p.has=true;b.noPick=null}
     }
   }
   /* a defender guarding the paint between the dunker and the hoop makes it a poster attempt, decided once:
@@ -1628,7 +1669,8 @@ function blockBall(o,sh,label,cx,cy,bull){
   const fs=b.shot;
   if(fs&&fs.foul&&!fs.ft&&!fs.scored&&!st.ftPending&&!st.redo){if(st.pickup)st.redo=sh;else st.ftPending={p:sh,n:fs.pts===3?3:2};st.phase='goal';st.pt=1.2}
   st.missBy=sh;st.blocked=true;b.shot=null;tkGain(sh,'miss');
-  if(!(fs&&fs.ft))frostMiss(sh);
+  /* a block is one miss before the snowflake shows, and two parts once it is showing */
+  if(!(fs&&fs.ft))frostMiss(sh,(sh.frost||0)>=1?2:1);
   o.stat.blk++;tkGain(o,'blk');
   /* an ultra-rare snatch: a bullseye hit near the top of the jump, about 8% (a little more for elite blockers). The ball goes straight into his hands */
   if(bull){
@@ -1993,6 +2035,7 @@ function updatePlayers(dt,act){
   const [a,c]=st.p;
   poll();
   for(const p of st.p){
+    if(p.airDunk){p.airDunk.t+=dt;if(p.airDunk.t>=p.airDunk.dur||(p.y>=FLOOR-2&&p.airDunk.t>.1))p.airDunk=null}
     const o=p===a?c:a;
     if(p.ai&&act)aiInput(p,o,dt);
     stepPlayer(p,o,p.inp,dt,act);
@@ -2693,8 +2736,7 @@ function drawPlayer(p){
     const ty=Math.min(y-102*sc,FLOOR-118*sc);
     ctx.beginPath();ctx.moveTo(x,ty);ctx.lineTo(x-6,ty-10);ctx.lineTo(x+6,ty-10);ctx.fill();
   }
-  /* once a long dunk is rolled, the meter is hidden: the dunk is decided */
-  if(p.meter&&!p.longRoll){if(st.ft&&p===st.ft.p)drawFTMeter(p);else drawMeter(p)}
+  if(p.meter&&!p.dunking){if(st.ft&&p===st.ft.p)drawFTMeter(p);else drawMeter(p)}
   /* advanced pump fake: the real shot meter is shown for the length of the fake, its marker rising as the fake runs out */
   if(p.fakeLock&&p.fakeT>0&&!p.meter){
     /* the normal shot meter: the marker rises and falls over the fake the way it does over a jump (top at the middle) */
