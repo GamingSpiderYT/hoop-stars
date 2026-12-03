@@ -1035,7 +1035,7 @@ function contestOf(p,o){
 /* Frost: a cold streak. Every missed field goal after the first one in a row adds a level (1 to 6, shown as a snowflake by the name).
    Each level shrinks the shot windows a tiny bit (FROST_MAX at level 6). Any made shot clears it. Free throws neither add nor clear it.
    While a player's takeover is active frost cannot build, and starting a takeover clears any frost. */
-const FROST_MAX=.08,FROST_LV=6;
+const FROST_MAX=.11,FROST_LV=6;
 function frostMiss(p,n=1){
   if(p.tkOn)return;
   p.ms=(p.ms||0)+n;
@@ -1078,11 +1078,11 @@ function layupNow(p){
    MISS_K: multiplier on the yellow/orange miss offset (1.0, 1.4, 2.3, 3.1, 4.0 at the tier centers).
    LIFT_K: extra arc apex height in px (0, 0, +18, +30, +40). */
 const GREEN_K=[[0,1],[.15,1],[.16,.85],[.39,.67],[.40,.55],[.69,.28],[.70,.25],[.84,.12],[.85,.01],[1,.01]];
-/* the green never vanishes: its minimum width in meter pixels (3px, 2-3px very heavy, 1-2px smothered) */
-const MINPX_K=[[0,3],[.7,3],[.84,2],[.85,1.5],[1,1]];
+/* the green never vanishes: its minimum width in meter pixels (3px, 2-3px very heavy, 0.8-1.2px smothered) */
+const MINPX_K=[[0,3],[.7,3],[.84,2],[.85,1.2],[1,.8]];
 const MISS_K=[[0,1],[.15,1],[.275,1.45],[.545,2.4],[.77,3.3],[.925,4.25],[1,4.25]];
 const LIFT_K=[[0,0],[.39,0],[.40,20],[.69,20],[.70,32],[.84,32],[.85,42],[1,42]];
-const LAYUP_PEN=.9,LAYUP_GREEN_MIN=.2,LAYUP_MISS_MAX=2.9;
+const LAYUP_PEN=1,LAYUP_GREEN_MIN=.2,LAYUP_MISS_MAX=2.9;
 function lerpK(k,x){
   if(x<=k[0][0])return k[0][1];
   for(let i=1;i<k.length;i++)if(x<=k[i][0]){const a=k[i-1],b=k[i];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}
@@ -1093,17 +1093,17 @@ const missMul=(cp,layup)=>{const m=lerpK(MISS_K,cp);return layup?Math.min(LAYUP_
 /* Meter tiers as fractions of jump speed away from the apex: green (sure make), yellow (coin flip, front-rim brick),
    orange (long shot, barely clips the rim), red (airball). Everything scales with distance, defender and layup. */
 function tiers(p,o,layup){
-  const sw=shotWin(p,o),W=sw.w*(layup?2.2*(p.ch.fin||1)*T(p,'fin',1):1);
+  const sw=shotWin(p,o),W=sw.w*(layup?1.9*(p.ch.fin||1)*T(p,'fin',1):1);
   const fs=clamp(1.5-sw.dist/400,.35,1)*sw.dm;
   /* the contest shrinks the green window in tiers (see GREEN_K), and the yellow and orange windows a little.
      Layups take 90% of the penalty (linear: 1 - 0.9 * green shrink, never below 20%).
      The green never drops below its MINPX_K width on the 120px meter, so a tiny sliver always stays. */
-  const gf=lerpK(GREEN_K,sw.cp),gw=layup?Math.max(1-LAYUP_PEN*(1-gf),LAYUP_GREEN_MIN):gf,ow=1-.25*sw.cp;
+  const gf=lerpK(GREEN_K,sw.cp)*(1-.15*sw.cp),   /* contest also thins the green a further up to 15% */gw=layup?Math.max(1-LAYUP_PEN*(1-gf),LAYUP_GREEN_MIN):gf,ow=1-.25*sw.cp;
   /* momentum shrinks the windows after the floors are applied, so it is felt even where a window sits on its minimum */
   const mm=sw.mom*sw.ice;
   /* a rolled long dunk: the green window is sized by dunk rating (0.75x at the lowest rating, 1.25x at the highest) and the meter shows that same window */
   const dk=p.longRoll?.75+.5*clamp((((p.ch.dunk||1)*T(p,'dunk',1))-1)/.3,0,1):1;
-  return {g:Math.max(Math.max(.48*W,.07*fs)*gw*mm*dk,lerpK(MINPX_K,sw.cp)/120),y:Math.max(W,.12*fs)*ow*mm,o:Math.max(1.6*W,.19*fs)*ow*mm,cm:sw.cm,cp:sw.cp};
+  return {g:Math.max(Math.max(.48*W,.07*fs)*gw*mm*dk*.8,lerpK(MINPX_K,sw.cp)/120),y:Math.max(W,.12*fs)*ow*mm,o:Math.max(1.6*W,.19*fs)*ow*mm,cm:sw.cm,cp:sw.cp};
 }
 function give(p){
   const b=st.ball;
@@ -1704,7 +1704,7 @@ function rimDecide(){
   const s=st.ball.shot,b=st.ball;
   if(!s||s.sure||(s.tier!=='yellow'&&s.tier!=='orange'&&s.tier!=='red'))return;
   /* contest raises the chance that a yellow or orange goes in */
-  const base={yellow:.6,orange:.4,red:0}[s.tier];
+  const base={yellow:.5,orange:.32,red:0}[s.tier];
   if(!s.outcome)s.outcome=Math.random()<base*(1-1.1*(s.cover||0))?'in':'out';
   /* a bounce-out is knocked back toward the shooter, so it can't fall in off the far side of the rim */
   if(s.outcome==='out'&&!s.natural){const hx=hoops[s.by.atk].x;b.vx=Math.sign(s.by.x-hx||1)*Math.max(Math.abs(b.vx),140)}
