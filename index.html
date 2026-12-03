@@ -3197,7 +3197,10 @@ function matchModal(m,sel){
     body=`<div class="rpanel"><div class="rhead"><span style="color:${A.col}">${A.name}</span><span style="color:${B.col}">${B.name}</span></div>`
       +RKEYS.map(k=>`<div class="rcmp"><span class="rv" style="color:${A.col}">${A.R[k]}</span><div class="bar l"><s style="width:${A.R[k]}%;background:${A.col}"></s></div><em>${RLAB[k]}</em><div class="bar"><s style="width:${B.R[k]}%;background:${B.col}"></s></div><span class="rv" style="color:${B.col}">${B.R[k]}</span></div>`).join('')+'</div>';
   }else if(sel==='S'){
-    body=statsHTML({stats:[sum(0),sum(1)],names,you:m.games.reduce((a,g)=>a+g[0],0),cpu:m.games.reduce((a,g)=>a+g[1],0)});
+    /* in the Finals, the series tab shows only your averages; other series keep the full series totals */
+    const inFinals=!!(flow.tour&&flow.tour.rounds[flow.tour.rounds.length-1].includes(m));
+    body=inFinals&&isHuman(m)?avgHTML(avgOf(humanGames(m)),'Your series average')
+      :(isHuman(m)?avgHTML(avgOf(humanGames(m)),'Your series average'):'')+statsHTML({stats:[sum(0),sum(1)],names,you:m.games.reduce((a,g)=>a+g[0],0),cpu:m.games.reduce((a,g)=>a+g[1],0)});
   }else{
     const g=m.games[sel];
     body=statsHTML({stats:m.box[sel],names,you:g[0],cpu:g[1]});
@@ -3221,8 +3224,27 @@ scr.addEventListener('click',e=>{
   const [ri,mi]=el.dataset.m.split('|').map(Number),m=flow.tour.rounds[ri]&&flow.tour.rounds[ri][mi];
   if(m)matchModal(m);
 });
-function endScreen(eyebrow,title,score,buttons,res){
-  showScreen(`<div class="card"><p class="eyebrow">${eyebrow}</p><h2>${title}</h2><div class="score">${score}</div>${statsHTML(res)}<div class="row">${buttons}</div></div>`);
+function endScreen(eyebrow,title,score,buttons,res,extra=''){
+  showScreen(`<div class="card"><p class="eyebrow">${eyebrow}</p><h2>${title}</h2><div class="score">${score}</div>${statsHTML(res)}${extra}<div class="row">${buttons}</div></div>`);
+}
+/* the human's own line in each game of a match: points plus his box score (the box is stored in the same order as the match's two players) */
+function humanGames(m){const hi=m.a===flow.ch?0:1;return (m.box||[]).map((b,g)=>({...b[hi],pts:m.games[g][hi]}))}
+function avgOf(list){
+  const n=list.length;if(!n)return null;
+  const s=k=>list.reduce((a,g)=>a+(g[k]||0),0);
+  return {n,pts:s('pts')/n,reb:s('reb')/n,blk:s('blk')/n,stl:s('stl')/n,to:s('to')/n,fg:s('fga')?Math.round(100*s('fgm')/s('fga')):0};
+}
+function avgHTML(a,title){
+  if(!a)return '';
+  const f=v=>(Math.round(v*10)/10).toFixed(1);
+  const row=(l,v)=>`<div class="sl" style="grid-column:1/-1;display:flex;justify-content:space-between"><span>${l}</span><b>${v}</b></div>`;
+  return `<div class="stats"><div class="sn" style="grid-column:1/-1">${title} \u00b7 ${a.n} game${a.n>1?'s':''}</div>`
+    +row('Points',f(a.pts))+row('FG%',a.fg+'%')+row('Rebounds',f(a.reb))+row('Blocks',f(a.blk))+row('Steals',f(a.stl))+row('Turnovers',f(a.to))+'</div>';
+}
+/* every game the human has played in this tournament, for the playoff averages at the end */
+function playoffHTML(T){
+  const games=T.rounds.flatMap(r=>r.filter(isHuman).flatMap(m=>humanGames(m)));
+  return avgHTML(avgOf(games),'Playoff averages');
 }
 /* records your game in the bracket and moves the bracket on when your series ends */
 function tourGameEnd(T,res){
@@ -3245,8 +3267,8 @@ function onEnd(res){
       const T=flow.tour,{m,over,won}=tourGameEnd(T,res),ser=`${m.wa}–${m.wb}`;
       const menu='<button class="btn" data-act="home" type="button">Main menu</button>';
       if(!over)endScreen('Tournament · '+ROUNDS[T.r],'Game '+m.games.length,score+' · series '+ser,'<button class="btn primary" data-act="bracket" type="button">Bracket</button>',res);
-      else if(!won)endScreen('Tournament','Eliminated',score,'<button class="btn primary" data-act="bracket" type="button">View bracket</button>'+menu,res);
-      else if(T.champ===flow.ch)endScreen('Tournament','Champion',score,'<button class="btn primary" data-act="bracket" type="button">View bracket</button>'+menu,res);
+      else if(!won)endScreen('Tournament','Eliminated',score,'<button class="btn primary" data-act="bracket" type="button">View bracket</button>'+menu,res,playoffHTML(T));
+      else if(T.champ===flow.ch)endScreen('Tournament','Champion',score,'<button class="btn primary" data-act="bracket" type="button">View bracket</button>'+menu,res,playoffHTML(T));
       else endScreen('Tournament · series '+ser,'Series won',score,'<button class="btn primary" data-act="bracket" type="button">Next round</button>',res);
     }else if(flow.mode==='two')endScreen('Two players',res.win?'Player 1 wins':'Player 2 wins',score,again,res);
     else endScreen('Quick match',res.win?'You win':'You lose',score,again,res);
