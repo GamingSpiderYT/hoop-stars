@@ -209,12 +209,27 @@ kbd{font:600 12px var(--body);padding:1px 6px;border:1px solid var(--line);borde
 .iconbtn{width:38px;height:38px;padding:0;display:inline-grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:#0c1a28;color:var(--ink);cursor:pointer}
 .iconbtn svg{display:block}
 .setrow{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px;text-align:left;color:var(--muted);font-size:14px}
-.setrow input[type=range]{width:100%;accent-color:var(--hi)}
-.setrow b{color:var(--ink)}
-.volgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.setrow{--fill:var(--hi);gap:4px;padding:12px 14px 10px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015));margin:0 0 12px}
+.setrow.master{--fill:var(--warm)}
+.setrow > span{font:700 11px var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.setrow.master > span{color:var(--warm)}
+.setrow.master{grid-column:1/-1;margin-bottom:14px}
+/* the slider is a custom track with a pill that rides the thumb and shows the level */
+.rng{position:relative;height:32px;--v:50}
+.trk{position:absolute;left:22px;right:22px;top:50%;height:6px;margin-top:-3px;border-radius:999px;background:#0c1a28;box-shadow:inset 0 1px 2px rgba(0,0,0,.45);overflow:hidden;pointer-events:none}
+.trk i{position:absolute;left:0;top:0;bottom:0;width:calc(var(--v)*1%);border-radius:999px;background:linear-gradient(90deg,var(--fill),color-mix(in srgb,var(--fill) 70%,#fff));box-shadow:0 0 12px -2px var(--fill)}
+.rng input[type=range]{position:absolute;left:0;top:0;width:100%;height:32px;margin:0;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer}
+.rng input[type=range]:focus{outline:none}
+.rng input[type=range]:focus-visible{outline:2px solid var(--hi);outline-offset:2px;border-radius:999px}
+.rng input[type=range]::-webkit-slider-runnable-track{height:32px;background:transparent}
+.rng input[type=range]::-moz-range-track{height:32px;background:transparent}
+.rng input[type=range]::-moz-range-progress{background:transparent}
+.rng input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:44px;height:32px;border:0;background:transparent}
+.rng input[type=range]::-moz-range-thumb{width:44px;height:32px;border:0;background:transparent}
+.bub{position:absolute;top:50%;left:calc(22px + (100% - 44px) * var(--v) / 100);transform:translate(-50%,-50%);min-width:48px;padding:3px 8px;box-sizing:border-box;border-radius:999px;background:var(--fill);color:#0b1b2b;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.35);font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap;pointer-events:none}
+.volgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 .setgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 10px}
-.setgrid .btn{margin:0}
-.setgrid .btn.solo{grid-column:span 2;justify-self:center;width:calc(50% - 5px)}
+.setgrid .btn{margin:0;font-size:14px;letter-spacing:.03em;white-space:nowrap}
 @media (max-width:520px){.volgrid{grid-template-columns:1fr}}
 </style>
 
@@ -546,7 +561,7 @@ cv.width=W*dpr;cv.height=H*dpr;
 let st=null,flow={mode:'quick',ch:0,ch2:1,opp:1,round:0,slot:0,diff:1,tour:null,pg:{ch:{l:0,r:1},op:{l:2,r:3}}};
 let ac=null,muted=false;
 /* one master gain: every sound and the crowd go through it, so the volume slider scales all of them (0 is mute) */
-let master=null;let busNow=null;const buses={},busVol={crowd:1,game:1,sfx:1};
+let master=null;let busNow=null;const buses={},busVol={crowd:1,game:1,sfx:1,music:.5};
 /* out(kind) returns the bus for a kind of sound: crowd, game (whistles, buzzer, swish) or sfx (everything else). Every bus feeds the master */
 function out(kind){
   if(!master){master=ac.createGain();master.gain.value=vol;master.connect(ac.destination)}
@@ -554,7 +569,7 @@ function out(kind){
   if(!buses[k]){buses[k]=ac.createGain();buses[k].gain.value=busVol[k];buses[k].connect(master)}
   return buses[k];
 }
-function setBusVol(k,v){busVol[k]=clamp(v,0,1);if(buses[k])buses[k].gain.value=busVol[k];const l=document.getElementById('lbl-'+k);if(l)l.textContent=Math.round(busVol[k]*100)+'%'}
+function setBusVol(k,v){busVol[k]=clamp(v,0,1);if(buses[k])buses[k].gain.value=busVol[k];const l=document.getElementById('lbl-'+k);if(l)l.textContent=Math.round(busVol[k]*100)+'%';saveSettings()}
 
 function sfx(k){
   if(muted)return;
@@ -712,6 +727,88 @@ function sfxSnatch(){
     noiseBurst(t+.04,.7,'lowpass',900,220,.7,.2);
     noiseBurst(t+.1,.8,'bandpass',500,950,.8,.07);
   }catch(e){}
+}
+/* menu music: a short looping beat made from the same synth tones as the sound effects, so no audio file is needed.
+   It plays on the menus and stops when a match starts. The scheduler queues notes a little ahead of the audio clock. */
+const MUS={on:false,wait:false,step:0,next:0,timer:null};
+const MUS_BPM=92,MUS_STEP=60/MUS_BPM/4;
+/* eight bars in A minor: Am F C G, then Am F G E. The second four bars (B section) add a higher lead, a busier arpeggio and hats, and a crash. */
+const MUS_ROOTS=[55,43.65,65.41,49,55,43.65,49,41.2],MUS_THIRD=[3,4,4,4,3,4,4,4];
+/* lead notes per bar: [step, semitones above A4, length in steps] */
+const MUS_LEAD=[
+  [[0,7,3],[4,3,2],[6,0,2],[8,3,4],[12,2,2],[14,0,2]],
+  [[0,5,3],[4,0,2],[6,-4,2],[8,0,4],[12,5,4]],
+  [[0,7,3],[4,3,2],[6,7,2],[8,10,4],[12,7,2],[14,3,2]],
+  [[0,2,3],[4,5,2],[6,2,2],[8,-2,4],[12,2,4]],
+  [[0,12,4],[4,10,2],[6,7,2],[8,3,4],[12,7,4]],
+  [[0,12,4],[4,5,2],[6,12,2],[8,10,4],[12,5,4]],
+  [[0,10,3],[4,7,2],[6,2,2],[8,5,4],[12,2,4]],
+  [[0,7,4],[4,11,4],[8,14,4],[12,11,4]]];
+function musStep(s,t){
+  const bar=(s>>4)&7,i=s&15,root=MUS_ROOTS[bar],third=MUS_THIRD[bar],B=bar>=4,fill=bar===3||bar===7;
+  const sw=(i&1)?MUS_STEP*.14:0;   /* a little swing on the off 16ths */
+  const tt=t+sw,hz=n=>root*4*Math.pow(2,n/12);
+  busNow='music';
+  try{
+    /* drums */
+    if(i===0||i===8||i===(bar&1?11:7)||(B&&i===14&&!fill))pitchTone(t,140,45,.3,'sine',i===0||i===8?.55:.4);
+    if(i===4||i===12){noiseBurst(t,.17,'bandpass',1800,1500,.8,.16);pitchTone(t,200,130,.12,'triangle',.14)}
+    if(i===15&&bar%2===1)noiseBurst(t,.08,'bandpass',2200,1800,.8,.05);   /* ghost snare */
+    if(fill&&i>=12)noiseBurst(t,.1,'bandpass',2000,1600,.8,.05+.025*(i-12));   /* snare roll into the next section */
+    if(B?true:i%2===0)noiseBurst(tt,.04,'highpass',8000,8000,.7,i%4===0?.07:.04);
+    if(i===14&&!B)noiseBurst(t,.14,'highpass',7000,6000,.7,.05);   /* open hat */
+    if(i===0&&bar===4)noiseBurst(t,.9,'highpass',6000,4000,.5,.09);   /* crash into the B section */
+    /* bass: root with a sub, jumping an octave and to the fifth */
+    const bassNote=(f,d)=>{pitchTone(t,f,f*.99,d,'triangle',.22);pitchTone(t,f,f,d,'sine',.16)};
+    if(i===0)bassNote(root,.5);
+    if(i===3)bassNote(root,.2);
+    if(i===6)bassNote(root*2,.2);
+    if(i===8)bassNote(root,.3);
+    if(i===10)bassNote(root,.2);
+    if(i===12&&B)bassNote(root*1.5,.2);
+    if(i===14)bassNote(root*(B?2:1),.2);
+    /* pad: a held chord every bar */
+    if(i===0)for(const n of [0,third,7])pitchTone(t,hz(n),hz(n),2.5,'sine',.035);
+    /* arpeggio: eighths in the A section, sixteenths in the B section */
+    if(B||i%2===0){const tones=[0,third,7,12];pitchTone(tt,hz(tones[(i>>(B?0:1))&3]),hz(tones[(i>>(B?0:1))&3]),.14,'triangle',B?.03:.022)}
+    /* lead: a plucked melody with a quiet echo three steps later */
+    for(const [ns,semi,len] of MUS_LEAD[bar])if(ns===i){
+      const f=440*Math.pow(2,semi/12),d=Math.max(.2,len*MUS_STEP*1.3);
+      pitchTone(t,f,f,d,'triangle',.07);pitchTone(t,f*2,f*2,d*.6,'sine',.012);
+      pitchTone(t+MUS_STEP*3,f,f,d*.8,'triangle',.022);
+    }
+  }finally{busNow=null}
+}
+function musTick(){
+  if(!MUS.on||!ac)return;
+  while(MUS.next<ac.currentTime+.12){musStep(MUS.step,MUS.next);MUS.next+=MUS_STEP;MUS.step=(MUS.step+1)&127}
+  MUS.timer=setTimeout(musTick,25);
+}
+let musicReady=false;   /* set once the startup splash flashes into the menu */
+function musicStart(delay=.4){
+  try{
+    if(MUS.on||st)return;
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    if(ac.state==='suspended'){
+      /* browsers keep audio silent until the first click or key press, so start on that */
+      if(!MUS.wait){
+        MUS.wait=true;
+        const go=()=>{document.removeEventListener('pointerdown',go);document.removeEventListener('keydown',go);MUS.wait=false;ac.resume().then(()=>musicStart(0)).catch(()=>{})};
+        document.addEventListener('pointerdown',go);document.addEventListener('keydown',go);
+      }
+      return;
+    }
+    MUS.on=true;
+    /* fade in: start silent, then ease up to the Music volume after a short pause (the menu is still landing) */
+    const g=out('music').gain,now=ac.currentTime;
+    g.cancelScheduledValues(now);g.setValueAtTime(0,now);g.setTargetAtTime(busVol.music,now+delay,.5);
+    MUS.next=ac.currentTime+.08;MUS.step=0;musTick();
+  }catch(e){}
+}
+function musicStop(){
+  /* fade out as the match starts; no new notes are queued, so the tail of the last bar just dies away */
+  MUS.on=false;clearTimeout(MUS.timer);
+  try{if(buses.music&&ac){const g=buses.music.gain,now=ac.currentTime;g.cancelScheduledValues(now);g.setValueAtTime(g.value,now);g.setTargetAtTime(0,now,.25)}}catch(e){}
 }
 let crowd=null;
 function crowdStart(){
@@ -1176,6 +1273,7 @@ function kitsClash(a,b){
   return Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2])<70;
 }
 function startMatch(chIdx,ch2,cb,two,lvl){
+  musicStop();
   const you=newPlayer(0,CH[chIdx]);
   const clash=ch2===chIdx||kitsClash(CH[chIdx],CH[ch2]);
   const cpu=newPlayer(1,clash?Object.assign({},CH[ch2],{alt:true}):CH[ch2]);
@@ -2987,12 +3085,12 @@ function draw(){
 
 /* ---------- screens ---------- */
 const scr=document.getElementById('screen');
-function showScreen(html){scr.innerHTML=html;scr.hidden=false;document.getElementById('pause').hidden=true}
+function showScreen(html){scr.innerHTML=html;scr.hidden=false;document.getElementById('pause').hidden=true;if(!st&&musicReady)musicStart()}
 function hideScreen(){scr.hidden=true;scr.innerHTML=''}
 /* whether shooting fouls and free throws happen in matches (on by default, toggled from the home screen) */
 let foulsOn=true;
 /* advanced pump fake (home screen toggle): the fake locks the player and allows one step toward the rim afterwards */
-let advFake=false;
+let advFake=true;
 /* pickup mode (experimental, off by default): make-it-take-it games to 11 (twos 1, threes 2) with no clock; a foul on a miss restarts the possession instead of free throws, a foul on a make changes nothing */
 let pickup=false;const PICKUP_TO=11;
 /* shot clock setting for regular games (always on in pickup) */
@@ -3013,16 +3111,15 @@ function settingsScreen(){
   const pct=Math.round(vol*100),bp=k=>Math.round(busVol[k]*100);
   /* during a pause only Performance mode can change; the other settings are grayed out */
   const lock=settingsFrom==='pause';
-  const sub=(k,id,label)=>`<label class="setrow sub"><span>${label} <b id="lbl-${k}">${bp(k)}%</b></span><input type="range" id="${id}" min="0" max="100" value="${bp(k)}" aria-label="${label}"></label>`;
+  const sub=(k,id,label)=>`<label class="setrow sub"><span>${label}</span><div class="rng" style="--v:${bp(k)}"><div class="trk"><i></i></div><input type="range" id="${id}" min="0" max="100" value="${bp(k)}" aria-label="${label}"><output class="bub" id="lbl-${k}">${bp(k)}%</output></div></label>`;
   showScreen(`<div class="card menu"><h2>Settings</h2>
-  <div class="volgrid"><label class="setrow"><span>Master volume <b id="volpct">${pct}%</b></span><input type="range" id="vol" min="0" max="100" value="${pct}" aria-label="Master volume"></label>
-  ${sub('crowd','volc','Crowd volume')}${sub('game','volg','Game volume')}${sub('sfx','vols','SFX volume')}</div>
+  <div class="volgrid"><label class="setrow master"><span>Master volume</span><div class="rng" style="--v:${pct}"><div class="trk"><i></i></div><input type="range" id="vol" min="0" max="100" value="${pct}" aria-label="Master volume"><output class="bub" id="volpct">${pct}%</output></div></label>
+  ${sub('crowd','volc','Crowd volume')}${sub('game','volg','Game volume')}${sub('sfx','vols','SFX volume')}${sub('music','volm','Music volume')}</div>
   <div class="setgrid">
   <button class="btn" data-act="perf" type="button">Performance mode: ${perf?'On':'Off'}</button>
-  <button class="btn" data-act="advfake" type="button"${lock?' disabled':''}>Adv pump fake: ${advFake?'On':'Off'}</button>
+  <button class="btn" data-act="pickup" type="button"${lock?' disabled':''}>Pickup mode: ${pickup?'On':'Off'}</button>
   <button class="btn" data-act="fouls" type="button"${lock?' disabled':''}>Fouls: ${foulsOn?'On':'Off'}</button>
-  <button class="btn" data-act="pickup" type="button"${lock?' disabled':''}>Pickup: ${pickup?'On':'Off'}</button>
-  <button class="btn solo" data-act="sclock" type="button"${pickup||lock?' disabled':''}>Shot clock: ${pickup||shotClockOn?'On':'Off'}</button>
+  <button class="btn" data-act="sclock" type="button"${pickup||lock?' disabled':''}>Shot clock: ${pickup||shotClockOn?'On':'Off'}</button>
   </div>
   <button class="btn" data-act="${settingsFrom==='pause'?'pauseback':'home'}" type="button">Back</button></div>`);
 }
@@ -3401,11 +3498,11 @@ scr.addEventListener('click',e=>{
   else if(act==='tour'){flow.mode='tour';pickScreen()}
   else if(act==='pick')pickScreen();
   else if(act==='home')homeScreen();
-  else if(act==='advfake'){advFake=!advFake;settingsScreen()}
-  else if(act==='pickup'){pickup=!pickup;settingsScreen()}
-  else if(act==='sclock'){if(!pickup)shotClockOn=!shotClockOn;settingsScreen()}
-  else if(act==='perf'){perf=!perf;settingsScreen()}
-  else if(act==='fouls'){foulsOn=!foulsOn;settingsScreen()}
+  else if(act==='advfake'){advFake=!advFake;saveSettings();settingsScreen()}
+  else if(act==='pickup'){pickup=!pickup;saveSettings();settingsScreen()}
+  else if(act==='sclock'){if(!pickup)shotClockOn=!shotClockOn;saveSettings();settingsScreen()}
+  else if(act==='perf'){perf=!perf;saveSettings();settingsScreen()}
+  else if(act==='fouls'){foulsOn=!foulsOn;saveSettings();settingsScreen()}
   else if(act==='settings'){settingsFrom='home';settingsScreen()}
   else if(act==='pausesettings'){settingsFrom='pause';settingsScreen()}
   else if(act==='pauseback')pauseScreen()
@@ -3549,7 +3646,7 @@ const FS_ENTER='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stro
 const FS_EXIT='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
 let vol=1,lastVol=.8;
 function setVol(v){
-  vol=clamp(v,0,1);if(vol>0)lastVol=vol;muted=vol===0;
+  vol=clamp(v,0,1);if(vol>0)lastVol=vol;muted=vol===0;saveSettings();
   if(master)master.gain.value=vol;
   const mb=document.getElementById('mute');
   if(mb){mb.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(muted?SPK_OFF:SPK_ON)+'</svg>';mb.setAttribute('aria-label',muted?'Sound off':'Sound on')}
@@ -3558,9 +3655,23 @@ function setVol(v){
   if(pc)pc.textContent=pct+'%';
 }
 document.getElementById('mute').addEventListener('click',e=>{setVol(muted?lastVol:0);e.currentTarget.blur()});
-document.addEventListener('input',e=>{const id=e.target&&e.target.id;if(!id)return;const v=e.target.value/100;
-  if(id==='vol')setVol(v);else if(id==='volc')setBusVol('crowd',v);else if(id==='volg')setBusVol('game',v);else if(id==='vols')setBusVol('sfx',v)});
-setVol(1);
+document.addEventListener('input',e=>{const id=e.target&&e.target.id;if(!id)return;const v=e.target.value/100;e.target.parentNode.style.setProperty('--v',e.target.value);
+  if(id==='vol')setVol(v);else if(id==='volc')setBusVol('crowd',v);else if(id==='volg')setBusVol('game',v);else if(id==='vols')setBusVol('sfx',v);else if(id==='volm')setBusVol('music',v)});
+/* settings are remembered in this browser (localStorage); if storage is blocked the game just uses the defaults */
+const SAVE_KEY='hoopstars.settings';
+function saveSettings(){
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify({vol,busVol:{...busVol},perf,foulsOn,pickup,shotClockOn,advFake}))}catch(e){}
+}
+function loadSettings(){
+  try{
+    const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(!d||typeof d!=='object')return;
+    perf=!!d.perf;foulsOn=d.foulsOn!==false;pickup=!!d.pickup;shotClockOn=!!d.shotClockOn;advFake=d.advFake!==false;
+    if(d.busVol)for(const k of ['crowd','game','sfx','music'])if(typeof d.busVol[k]==='number')busVol[k]=clamp(d.busVol[k],0,1);
+    if(typeof d.vol==='number')vol=clamp(d.vol,0,1);
+  }catch(e){}
+}
+loadSettings();
+setVol(vol);
 document.getElementById('fs').innerHTML=FS_ENTER;
 
 /* ---------- loop ---------- */
@@ -3973,13 +4084,15 @@ homeScreen();
 (()=>{
   const intro=document.getElementById('intro'),fl=document.getElementById('flash');
   let timers=[],ended=false;
-  const finish=()=>{if(ended)return;ended=true;timers.forEach(clearTimeout);intro.remove();fl.classList.remove('go')};
+  /* the menu music fades in with the flash */
+  const introFlash=()=>{musicReady=true;musicStart(0)};
+  const finish=()=>{if(ended)return;ended=true;timers.forEach(clearTimeout);intro.remove();fl.classList.remove('go');introFlash()};
   intro.addEventListener('click',()=>{fl.classList.add('go');finish()});
   try{
     timers.push(setTimeout(()=>intro.classList.add('on'),30));
     timers.push(setTimeout(()=>intro.classList.add('out'),2750));
     timers.push(setTimeout(()=>fl.classList.add('go'),2300));
-    timers.push(setTimeout(sfxFlash,2300));
+    timers.push(setTimeout(()=>{sfxFlash();introFlash()},2300));
     timers.push(setTimeout(finish,3600));
   }catch(e){finish()}
 })();
