@@ -301,136 +301,136 @@ const TEAMS=[
 ];
 /* deep: three-point window, fin: layup window, dunk: dunk frequency, stl: steal success, dcd: dash cooldown, blkW: seconds a shot can be blocked, sec: ball security */
 const CH=[
-  {name:'Michael Jordan',R:{pdef:90,idef:74,stl:98,sec:83,str:96,spd:78,ath:98,three:25,mid:98,fin:98,dunk:98,ft:84,blk:59,reb:46},look:'jordan',team:'GOAT',number:'23',col:'#ff4d5e',skin:'#8d5a3b',skin2:'#74482f',spd:190,jump:600,zone:1.1,reach:36,deep:.85,fin:1.15,dunk:1.3,stl:.8,dcd:1.3,blkW:.3,sec:0,
+  {name:'Michael Jordan',R:{hnd:81,pdef:90,idef:74,stl:98,sec:83,str:96,spd:78,ath:98,three:25,mid:98,fin:98,dunk:98,ft:84,blk:59,reb:46},look:'jordan',team:'GOAT',number:'23',col:'#ff4d5e',skin:'#8d5a3b',skin2:'#74482f',spd:190,jump:600,zone:1.1,reach:36,deep:.85,fin:1.15,dunk:1.3,stl:.8,dcd:1.3,blkW:.3,sec:0,
     tk:{name:'FLIGHT MODE',desc:'quicker, deadly mid-range, more dunks, grabbing hands',spd:1.06,mid:1.3,dunk:1.4,stl:.15,dcd:.6,fin:1.1},tkm:{stl:1.4,two:1.2,dunk:1.2,blk:1},
     tag:'Shooting guard \u00b7 the scorer',up:'Explosive leaper, deadly fadeaways, elite hands for steals, loves to dunk',down:'Only average from three'},
-  {name:'LeBron James',R:{pdef:96,idef:94,stl:97,sec:75,str:96,spd:88,ath:97,three:62,mid:73,fin:97,dunk:96,ft:66,blk:60,reb:80},look:'lebron',team:'GOAT',number:'23',col:'#fdb927',skin:'#7b4b33',skin2:'#633b27',spd:166,jump:565,zone:1,reach:46,deep:.8,fin:1.25,dunk:1.2,stl:.7,dcd:1.5,blkW:.45,sec:.2,
+  {name:'LeBron James',R:{hnd:82,pdef:96,idef:94,stl:97,sec:75,str:96,spd:88,ath:97,three:62,mid:73,fin:97,dunk:96,ft:66,blk:60,reb:80},look:'lebron',team:'GOAT',number:'23',col:'#fdb927',skin:'#7b4b33',skin2:'#633b27',spd:166,jump:565,zone:1,reach:46,deep:.8,fin:1.25,dunk:1.2,stl:.7,dcd:1.5,blkW:.45,sec:.2,
     tk:{name:'KING OF THE PAINT',desc:'bulldozes inside, lockdown blocks, almost impossible to strip',spd:1.08,fin:1.3,dunk:1.4,blk:.25,reach:14,sec:.3,mom:.5},tkm:{blk:1.5,dunk:1.3,two:1.1,stl:.9},
     tag:'Forward \u00b7 the powerhouse',up:'Finishes through contact, chase-down blocks, hard to strip',down:'Slower, and streaky from deep'},
-  {name:'Stephen Curry',R:{pdef:69,idef:18,stl:68,sec:59,str:33,spd:87,ath:34,three:97,mid:66,fin:63,dunk:12,ft:95,blk:33,reb:21},look:'curry',team:'Warriors',number:'30',col:'#5a9bff',skin:'#b07a54',skin2:'#8f6141',spd:182,jump:545,zone:1.25,reach:29,deep:1.5,fin:.85,dunk:.2,stl:.62,dcd:1,blkW:.22,sec:0,
+  {name:'Stephen Curry',R:{hnd:84,pdef:69,idef:18,stl:68,sec:59,str:33,spd:87,ath:34,three:97,mid:66,fin:63,dunk:12,ft:95,blk:33,reb:21},look:'curry',team:'Warriors',number:'30',col:'#5a9bff',skin:'#b07a54',skin2:'#8f6141',spd:182,jump:545,zone:1.25,reach:29,deep:1.5,fin:.85,dunk:.2,stl:.62,dcd:1,blkW:.22,sec:0,
     tk:{name:'HEAT CHECK',desc:'bigger deep window, shoots through contests, fast dash',deep:1.2,mid:1.15,cont:.5,mom:0,dcd:.6,spd:1.04},tkm:{three:1.4,green:1.6,blk:.5,stl:.8,dunk:.5},
     tag:'Point guard \u00b7 the shooter',up:'Greatest shooter ever: huge deep window, quick handles, fast dash',down:'Small at the rim: weaker layups, rarely dunks, poor blocker'},
-  {name:'Yaxel Lendeborg',R:{pdef:43,idef:68,stl:54,sec:31,str:73,spd:35,ath:56,three:56,mid:29,fin:45,dunk:58,ft:68,blk:63,reb:67},look:'yaxel',team:'Warriors',number:'23',col:'#ffc72c',skin:'#c08d63',skin2:'#a3724c',spd:176,jump:570,zone:1.05,reach:40,deep:1.05,fin:1.1,dunk:1,stl:.75,dcd:1.3,blkW:.35,sec:.05,
+  {name:'Yaxel Lendeborg',R:{hnd:40,pdef:43,idef:68,stl:54,sec:31,str:73,spd:35,ath:56,three:56,mid:29,fin:45,dunk:58,ft:68,blk:63,reb:67},look:'yaxel',team:'Warriors',number:'23',col:'#ffc72c',skin:'#c08d63',skin2:'#a3724c',spd:176,jump:570,zone:1.05,reach:40,deep:1.05,fin:1.1,dunk:1,stl:.75,dcd:1.3,blkW:.35,sec:.05,
     tk:{name:'STRETCH BIG',desc:'bigger shooting window, finishes through contact',deep:1.2,mid:1.2,fin:1.15,cont:.6,spd:1.04},tkm:{three:1.2,two:1.1,blk:1.1},
     tag:'Forward \u00b7 the versatile big',up:'Balanced scorer, solid from deep and at the rim, good hands',down:'No elite trait: nothing is a sure thing'},
-  {name:'Bam Adebayo',R:{pdef:69,idef:93,stl:87,sec:77,str:97,spd:65,ath:70,three:34,mid:35,fin:46,dunk:79,ft:70,blk:55,reb:97},look:'bam',team:'Heat',number:'13',col:'#e03a3e',skin:'#8a5a3c',skin2:'#704730',spd:172,jump:570,zone:1.05,reach:44,deep:.75,fin:1.15,dunk:1.1,stl:.75,dcd:1.4,blkW:.42,sec:.1,
+  {name:'Bam Adebayo',R:{hnd:19,pdef:69,idef:93,stl:87,sec:77,str:97,spd:65,ath:70,three:34,mid:35,fin:46,dunk:79,ft:70,blk:55,reb:97},look:'bam',team:'Heat',number:'13',col:'#e03a3e',skin:'#8a5a3c',skin2:'#704730',spd:172,jump:570,zone:1.05,reach:44,deep:.75,fin:1.15,dunk:1.1,stl:.75,dcd:1.4,blkW:.42,sec:.1,
     tk:{name:'DEFENSIVE ANCHOR',desc:'lockdown blocks and steals, sturdy mid-range',blk:.25,stl:.15,mid:1.25,reach:10,spd:1.05},tkm:{blk:1.4,stl:1.2,two:1.1},
     tag:'Center \u00b7 the anchor',up:'Elite defender, sturdy mid-range, hard to move off the block',down:'Limited from deep'},
-  {name:'Giannis Antetokounmpo',R:{pdef:59,idef:98,stl:46,sec:75,str:98,spd:84,ath:98,three:9,mid:41,fin:90,dunk:98,ft:41,blk:86,reb:98},look:'giannis',team:'Heat',number:'34',col:'#f9a01b',skin:'#7b4b33',skin2:'#633b27',spd:175,jump:580,zone:1,reach:48,deep:.5,fin:1.35,dunk:1.5,stl:.65,dcd:1.2,blkW:.4,sec:.15,
+  {name:'Giannis Antetokounmpo',R:{hnd:86,pdef:59,idef:98,stl:46,sec:75,str:98,spd:84,ath:98,three:9,mid:41,fin:90,dunk:98,ft:41,blk:86,reb:98},look:'giannis',team:'Heat',number:'34',col:'#f9a01b',skin:'#7b4b33',skin2:'#633b27',spd:175,jump:580,zone:1,reach:48,deep:.5,fin:1.35,dunk:1.5,stl:.65,dcd:1.2,blkW:.4,sec:.15,
     tk:{name:'GREEK FREAK',desc:'unstoppable strides to the rim, huge dunks, long arms',spd:1.08,fin:1.3,dunk:1.5,reach:12,dcd:.6},tkm:{dunk:1.4,poster:1.3,blk:1.2},
     tag:'Forward \u00b7 the freak',up:'Euro-step finisher, relentless dunker, huge wingspan',down:'Shaky from three'},
-  {name:'Donovan Mitchell',R:{pdef:86,idef:15,stl:92,sec:74,str:53,spd:78,ath:88,three:81,mid:80,fin:57,dunk:75,ft:87,blk:21,reb:25},look:'mitchell',team:'Cavs',number:'45',col:'#c4163f',skin:'#9a6a48',skin2:'#7c5238',spd:188,jump:590,zone:1.1,reach:34,deep:1.05,fin:1.1,dunk:.9,stl:.7,dcd:1.2,blkW:.25,sec:0,
+  {name:'Donovan Mitchell',R:{hnd:75,pdef:86,idef:15,stl:92,sec:74,str:53,spd:78,ath:88,three:81,mid:80,fin:57,dunk:75,ft:87,blk:21,reb:25},look:'mitchell',team:'Cavs',number:'45',col:'#c4163f',skin:'#9a6a48',skin2:'#7c5238',spd:188,jump:590,zone:1.1,reach:34,deep:1.05,fin:1.1,dunk:.9,stl:.7,dcd:1.2,blkW:.25,sec:0,
     tk:{name:'SPIDA TIME',desc:'explosive first step, deadly pull-ups, fast dash',spd:1.06,mid:1.25,deep:1.15,dcd:.55,dunk:1.3},tkm:{three:1.2,two:1.2,dunk:1.2},
     tag:'Shooting guard \u00b7 the explosive scorer',up:'Explosive leaper, quick first step, deadly pull-up jumper',down:'Undersized on defense, average blocker'},
-  {name:'Evan Mobley',R:{pdef:46,idef:98,stl:24,sec:63,str:68,spd:35,ath:98,three:25,mid:44,fin:79,dunk:98,ft:41,blk:98,reb:95},look:'mobley',team:'Cavs',number:'4',col:'#fdbb30',skin:'#8b5a3c',skin2:'#704730',spd:172,jump:575,zone:1,reach:46,deep:.6,fin:1.2,dunk:1.1,stl:.7,dcd:1.5,blkW:.45,sec:.1,
+  {name:'Evan Mobley',R:{hnd:19,pdef:46,idef:98,stl:24,sec:63,str:68,spd:35,ath:98,three:25,mid:44,fin:79,dunk:98,ft:41,blk:98,reb:95},look:'mobley',team:'Cavs',number:'4',col:'#fdbb30',skin:'#8b5a3c',skin2:'#704730',spd:172,jump:575,zone:1,reach:46,deep:.6,fin:1.2,dunk:1.1,stl:.7,dcd:1.5,blkW:.45,sec:.1,
     tk:{name:'LENGTH',desc:'wingspan walls off the paint, blocks everything',blk:.3,reach:16,fin:1.2,spd:1.05},tkm:{blk:1.5,stl:1.1,dunk:1.2},
     tag:'Forward \u00b7 the rim protector',up:'Long arms, chase-down blocks, smooth finisher',down:'Not a shooter from deep, slow dash'},
-  {name:'Kyrie Irving',R:{pdef:77,idef:15,stl:71,sec:73,str:21,spd:91,ath:29,three:81,mid:46,fin:53,dunk:11,ft:92,blk:32,reb:22},look:'kyrie',team:'Mavs',number:'11',col:'#4aa3df',skin:'#a06b48',skin2:'#82553a',spd:186,jump:540,zone:1.2,reach:30,deep:1.25,fin:1.1,dunk:.15,stl:.65,dcd:.9,blkW:.2,sec:.35,
+  {name:'Kyrie Irving',R:{hnd:87,pdef:77,idef:15,stl:71,sec:73,str:21,spd:91,ath:29,three:81,mid:46,fin:53,dunk:11,ft:92,blk:32,reb:22},look:'kyrie',team:'Mavs',number:'11',col:'#4aa3df',skin:'#a06b48',skin2:'#82553a',spd:186,jump:540,zone:1.2,reach:30,deep:1.25,fin:1.1,dunk:.15,stl:.65,dcd:.9,blkW:.2,sec:.35,
     tk:{name:'BAG OPEN',desc:'ankle-breaking handles, deep window, shoots through contests',deep:1.2,mid:1.2,cont:.5,dcd:.5,sec:.4},tkm:{three:1.3,green:1.4,stl:1.1},
     tag:'Point guard \u00b7 the handler',up:'Elite handles, hard to strip, fast dash, tough shotmaker',down:'Rarely dunks, poor blocker'},
-  {name:'Cooper Flagg',R:{pdef:70,idef:82,stl:70,sec:73,str:40,spd:50,ath:70,three:17,mid:31,fin:59,dunk:75,ft:78,blk:71,reb:57},look:'flagg',team:'Mavs',number:'32',col:'#b8c4ca',skin:'#e0b08a',skin2:'#c4936c',spd:178,jump:585,zone:1.05,reach:42,deep:.95,fin:1.15,dunk:1,stl:.85,dcd:1.3,blkW:.38,sec:.1,
+  {name:'Cooper Flagg',R:{hnd:47,pdef:70,idef:82,stl:70,sec:73,str:40,spd:50,ath:70,three:17,mid:31,fin:59,dunk:75,ft:78,blk:71,reb:57},look:'flagg',team:'Mavs',number:'32',col:'#b8c4ca',skin:'#e0b08a',skin2:'#c4936c',spd:178,jump:585,zone:1.05,reach:42,deep:.95,fin:1.15,dunk:1,stl:.85,dcd:1.3,blkW:.38,sec:.1,
     tk:{name:'TWO-WAY',desc:'steals, blocks and buckets, quicker everywhere',spd:1.06,stl:.15,blk:.2,fin:1.15,dunk:1.2,deep:1.1},tkm:{stl:1.3,blk:1.3,two:1.1},
     tag:'Forward \u00b7 the two-way star',up:'Quick hands, strong defender, can score at all three levels',down:'No one skill is elite yet'},
-  {name:'Kobe Bryant',R:{pdef:77,idef:28,stl:96,sec:76,str:60,spd:60,ath:88,three:53,mid:71,fin:64,dunk:80,ft:85,blk:19,reb:26},look:'kobe',team:'Hall of Fame',number:'24',col:'#9b6bff',skin:'#8d5b3b',skin2:'#74482f',spd:188,jump:595,zone:1.15,reach:36,deep:1.05,fin:1.2,dunk:1.1,stl:.75,dcd:1.2,blkW:.3,sec:.1,
+  {name:'Kobe Bryant',R:{hnd:74,pdef:77,idef:28,stl:96,sec:76,str:60,spd:60,ath:88,three:53,mid:71,fin:64,dunk:80,ft:85,blk:19,reb:26},look:'kobe',team:'Hall of Fame',number:'24',col:'#9b6bff',skin:'#8d5b3b',skin2:'#74482f',spd:188,jump:595,zone:1.15,reach:36,deep:1.05,fin:1.2,dunk:1.1,stl:.75,dcd:1.2,blkW:.3,sec:.1,
     tk:{name:'MAMBA MENTALITY',desc:'deadly fadeaways, shoots through contests, more steals',mid:1.35,cont:.45,deep:1.1,stl:.1,dcd:.7,spd:1.04},tkm:{two:1.2,three:1.1,green:1.2,stl:1.1},
     tag:'Shooting guard \u00b7 the killer',up:'Fadeaway master, shoots through contests, relentless footwork',down:'Not a shot blocker, only average from three'},
-  {name:'Shaquille O\u2019Neal',R:{pdef:4,idef:98,stl:8,sec:48,str:98,spd:38,ath:98,three:17,mid:40,fin:98,dunk:98,ft:20,blk:98,reb:98},look:'shaq',team:'Hall of Fame',number:'34',col:'#ffd34d',skin:'#6f4430',skin2:'#583522',spd:140,jump:520,zone:.95,reach:52,deep:.1,fin:1.5,dunk:1.8,stl:.55,dcd:1.8,blkW:.5,sec:.5,
+  {name:'Shaquille O\u2019Neal',R:{hnd:30,pdef:4,idef:98,stl:8,sec:48,str:98,spd:38,ath:98,three:17,mid:40,fin:98,dunk:98,ft:20,blk:98,reb:98},look:'shaq',team:'Hall of Fame',number:'34',col:'#ffd34d',skin:'#6f4430',skin2:'#583522',spd:140,jump:520,zone:.95,reach:52,deep:.1,fin:1.5,dunk:1.8,stl:.55,dcd:1.8,blkW:.5,sec:.5,
     tk:{name:'DIESEL',desc:'bulldozes the paint, huge dunks, monster blocks',fin:1.4,dunk:1.5,blk:.3,reach:16,sec:.3,mom:.4},tkm:{dunk:1.5,blk:1.4,poster:1.4,two:1.1},
     tag:'Center \u00b7 the unstoppable force',up:'Unstoppable at the rim, dunk machine, huge reach, can\u2019t be stripped',down:'Slow, no jumper, awful from deep'},
-  {name:'Luka Don\u010di\u0107',R:{pdef:60,idef:84,stl:95,sec:73,str:88,spd:35,ath:37,three:89,mid:76,fin:92,dunk:24,ft:71,blk:37,reb:80},look:'luka',team:'Lakers',number:'77',col:'#8f6bd6',skin:'#e6bf9c',skin2:'#c9a07e',spd:168,jump:540,zone:1.2,reach:32,deep:1.3,fin:1,dunk:.2,stl:.55,dcd:1.5,blkW:.15,sec:.25,
+  {name:'Luka Don\u010di\u0107',R:{hnd:96,pdef:60,idef:84,stl:95,sec:73,str:88,spd:35,ath:37,three:89,mid:76,fin:92,dunk:24,ft:71,blk:37,reb:80},look:'luka',team:'Lakers',number:'77',col:'#8f6bd6',skin:'#e6bf9c',skin2:'#c9a07e',spd:168,jump:540,zone:1.2,reach:32,deep:1.3,fin:1,dunk:.2,stl:.55,dcd:1.5,blkW:.15,sec:.25,
     tk:{name:'LUKA MAGIC',desc:'huge deep window, shoots through contests, deadly mid-range',deep:1.25,mid:1.2,cont:.45,mom:0,dcd:.6},tkm:{three:1.3,green:1.3,two:1.1},
     tag:'Point guard \u00b7 the maestro',up:'Deep range, strong body shields the ball, great touch',down:'Slow, rarely dunks, weak defender'},
-  {name:'Austin Reaves',R:{pdef:62,idef:30,stl:56,sec:51,str:59,spd:80,ath:63,three:61,mid:47,fin:82,dunk:19,ft:86,blk:29,reb:30},look:'reaves',team:'Lakers',number:'15',col:'#e0a458',skin:'#ecc4a0',skin2:'#d2a781',spd:180,jump:545,zone:1.1,reach:33,deep:1.1,fin:1.15,dunk:.35,stl:.75,dcd:1.2,blkW:.22,sec:.2,
+  {name:'Austin Reaves',R:{hnd:47,pdef:62,idef:30,stl:56,sec:51,str:59,spd:80,ath:63,three:61,mid:47,fin:82,dunk:19,ft:86,blk:29,reb:30},look:'reaves',team:'Lakers',number:'15',col:'#e0a458',skin:'#ecc4a0',skin2:'#d2a781',spd:180,jump:545,zone:1.1,reach:33,deep:1.1,fin:1.15,dunk:.35,stl:.75,dcd:1.2,blkW:.22,sec:.2,
     tk:{name:'ICE IN HIS VEINS',desc:'cold in the clutch, strong finisher, shoots through contests',deep:1.2,fin:1.2,cont:.5,mid:1.2,dcd:.7},tkm:{two:1.2,three:1.1,green:1.2},
     tag:'Guard \u00b7 the heady scorer',up:'Smart finisher through contact, solid shooter, good hands',down:'Rarely dunks, not a shot blocker'},
-  {name:'Shai Gilgeous-Alexander',R:{pdef:90,idef:74,stl:91,sec:97,str:59,spd:78,ath:78,three:60,mid:97,fin:76,dunk:28,ft:89,blk:68,reb:20},look:'shai',team:'Thunder',number:'2',col:'#3fa9f5',skin:'#8a5a3c',skin2:'#704730',spd:186,jump:565,zone:1.15,reach:34,deep:1.05,fin:1.25,dunk:.5,stl:.8,dcd:1.1,blkW:.25,sec:.3,
+  {name:'Shai Gilgeous-Alexander',R:{hnd:90,pdef:90,idef:74,stl:91,sec:97,str:59,spd:78,ath:78,three:60,mid:97,fin:76,dunk:28,ft:89,blk:68,reb:20},look:'shai',team:'Thunder',number:'2',col:'#3fa9f5',skin:'#8a5a3c',skin2:'#704730',spd:186,jump:565,zone:1.15,reach:34,deep:1.05,fin:1.25,dunk:.5,stl:.8,dcd:1.1,blkW:.25,sec:.3,
     tk:{name:'MVP MODE',desc:'unstoppable drives, deadly mid-range, steals, fast dash',spd:1.06,mid:1.3,fin:1.2,stl:.15,dcd:.5,cont:.6},tkm:{two:1.3,stl:1.2,green:1.2},
     tag:'Guard \u00b7 the slasher',up:'Elite mid-range and finishing, strong hands, hard to stop',down:'Not a dunker, average from three'},
-  {name:'Chet Holmgren',R:{pdef:49,idef:98,stl:21,sec:35,str:52,spd:35,ath:98,three:50,mid:69,fin:75,dunk:98,ft:75,blk:98,reb:97},look:'chet',team:'Thunder',number:'7',col:'#ff6a3d',skin:'#a87650',skin2:'#8c6040',spd:164,jump:585,zone:1.1,reach:54,deep:1.15,fin:1.2,dunk:1.1,stl:.6,dcd:1.4,blkW:.5,sec:-.2,
+  {name:'Chet Holmgren',R:{hnd:12,pdef:49,idef:98,stl:21,sec:35,str:52,spd:35,ath:98,three:50,mid:69,fin:75,dunk:98,ft:75,blk:98,reb:97},look:'chet',team:'Thunder',number:'7',col:'#ff6a3d',skin:'#a87650',skin2:'#8c6040',spd:164,jump:585,zone:1.1,reach:54,deep:1.15,fin:1.2,dunk:1.1,stl:.6,dcd:1.4,blkW:.5,sec:-.2,
     tk:{name:'UNICORN',desc:'huge blocks and a deep window, hard to stop',deep:1.2,blk:.3,reach:16,fin:1.2,spd:1.05},tkm:{blk:1.6,three:1.2,dunk:1.2},
     tag:'Center \u00b7 the unicorn',up:'Seven-footer with range: elite rim protector who shoots threes',down:'Skinny: easy to strip and bump off the ball'},
-  {name:'Tyrese Maxey',R:{pdef:72,idef:31,stl:76,sec:93,str:30,spd:89,ath:58,three:73,mid:51,fin:35,dunk:19,ft:90,blk:56,reb:14},look:'maxey',team:'76ers',number:'0',col:'#7fb8ff',skin:'#8d5a3b',skin2:'#74482f',spd:188,jump:540,zone:1.15,reach:30,deep:1.2,fin:1.05,dunk:.4,stl:.7,dcd:1,blkW:.2,sec:.3,
+  {name:'Tyrese Maxey',R:{hnd:69,pdef:72,idef:31,stl:76,sec:93,str:30,spd:89,ath:58,three:73,mid:51,fin:35,dunk:19,ft:90,blk:56,reb:14},look:'maxey',team:'76ers',number:'0',col:'#7fb8ff',skin:'#8d5a3b',skin2:'#74482f',spd:188,jump:540,zone:1.15,reach:30,deep:1.2,fin:1.05,dunk:.4,stl:.7,dcd:1,blkW:.2,sec:.3,
     tk:{name:'CLUTCH TIME',desc:'deep range, fast dash, shoots through contests',deep:1.2,spd:1.05,cont:.5,dcd:.6},tkm:{three:1.3,green:1.2},
     tag:'Guard \u00b7 the closer',up:'Quick first step, deep range, tough through contact',down:'Undersized at the rim',sc:.95,face:{hair:'#17110d',style:'short',beard:'stubble'}},
-  {name:'Jaylen Brown',R:{pdef:53,idef:51,stl:48,sec:63,str:74,spd:46,ath:55,three:53,mid:58,fin:71,dunk:33,ft:75,blk:28,reb:63},look:'brown',team:'76ers',number:'7',col:'#ff7f9a',skin:'#6f4430',skin2:'#583522',spd:180,jump:575,zone:1.05,reach:40,deep:.95,fin:1.2,dunk:1.2,stl:.75,dcd:1.3,blkW:.33,sec:.15,
+  {name:'Jaylen Brown',R:{hnd:65,pdef:53,idef:51,stl:48,sec:63,str:74,spd:46,ath:55,three:53,mid:58,fin:71,dunk:33,ft:75,blk:28,reb:63},look:'brown',team:'76ers',number:'7',col:'#ff7f9a',skin:'#6f4430',skin2:'#583522',spd:180,jump:575,zone:1.05,reach:40,deep:.95,fin:1.2,dunk:1.2,stl:.75,dcd:1.3,blkW:.33,sec:.15,
     tk:{name:'ISO MODE',desc:'bullies to the rim, deadly mid-range, hard to strip',spd:1.05,mid:1.25,fin:1.2,sec:.3},tkm:{two:1.2,dunk:1.2},
     tag:'Wing \u00b7 the bully',up:'Powerful finisher, strong handle, hard to strip',down:'Inconsistent from deep',sc:1.03,face:{hair:'#17110d',style:'fade'}},
-  {name:'Jalen Duren',R:{pdef:41,idef:98,stl:45,sec:31,str:98,spd:35,ath:98,three:18,mid:29,fin:94,dunk:98,ft:66,blk:82,reb:98},look:'duren',team:'Pistons',number:'9',col:'#ff6b57',skin:'#7b4b33',skin2:'#633b27',spd:150,jump:585,zone:.95,reach:52,deep:.1,fin:1.4,dunk:1.6,stl:.55,dcd:1.6,blkW:.5,sec:.4,
+  {name:'Jalen Duren',R:{hnd:12,pdef:41,idef:98,stl:45,sec:31,str:98,spd:35,ath:98,three:18,mid:29,fin:94,dunk:98,ft:66,blk:82,reb:98},look:'duren',team:'Pistons',number:'9',col:'#ff6b57',skin:'#7b4b33',skin2:'#633b27',spd:150,jump:585,zone:.95,reach:52,deep:.1,fin:1.4,dunk:1.6,stl:.55,dcd:1.6,blkW:.5,sec:.4,
     tk:{name:'ROLL MAN',desc:'lobs and putbacks, huge dunks, monster blocks',fin:1.3,dunk:1.5,blk:.3,reach:16},tkm:{dunk:1.4,blk:1.3},
     tag:'Center \u00b7 the rim runner',up:'Explosive finisher, huge dunks, rim protector',down:'Slow, no jumper',sc:1.1,face:{hair:'#17110d',style:'short'}},
-  {name:'Cade Cunningham',R:{pdef:70,idef:77,stl:88,sec:77,str:63,spd:50,ath:70,three:53,mid:71,fin:39,dunk:46,ft:75,blk:70,reb:42},look:'cade',team:'Pistons',number:'2',col:'#3b6cff',skin:'#a06b48',skin2:'#82553a',spd:184,jump:555,zone:1.2,reach:34,deep:1.1,fin:1.05,dunk:.3,stl:.7,dcd:1.1,blkW:.2,sec:.3,
+  {name:'Cade Cunningham',R:{hnd:91,pdef:70,idef:77,stl:88,sec:77,str:63,spd:50,ath:70,three:53,mid:71,fin:39,dunk:46,ft:75,blk:70,reb:42},look:'cade',team:'Pistons',number:'2',col:'#3b6cff',skin:'#a06b48',skin2:'#82553a',spd:184,jump:555,zone:1.2,reach:34,deep:1.1,fin:1.05,dunk:.3,stl:.7,dcd:1.1,blkW:.2,sec:.3,
     tk:{name:'PLAYMAKER',desc:'quicker dash, deep range, tough to strip',deep:1.15,dcd:.7,sec:.3,spd:1.05},tkm:{three:1.2,green:1.2},
     tag:'Point guard \u00b7 the floor general',up:'Big guard size, smart handles, tough to strip',down:'Rarely dunks, average at the rim',sc:1.05,face:{hair:'#17110d',style:'short'}},
-  {name:'Anthony Davis',R:{pdef:65,idef:98,stl:72,sec:65,str:96,spd:57,ath:98,three:15,mid:34,fin:74,dunk:97,ft:69,blk:98,reb:98},look:'ad',team:'Wizards',number:'3',col:'#8fb8ff',skin:'#8a5a3c',skin2:'#704730',spd:170,jump:575,zone:1,reach:52,deep:.25,fin:1.3,dunk:1.3,stl:.75,dcd:1.3,blkW:.5,sec:.15,
+  {name:'Anthony Davis',R:{hnd:35,pdef:65,idef:98,stl:72,sec:65,str:96,spd:57,ath:98,three:15,mid:34,fin:74,dunk:97,ft:69,blk:98,reb:98},look:'ad',team:'Wizards',number:'3',col:'#8fb8ff',skin:'#8a5a3c',skin2:'#704730',spd:170,jump:575,zone:1,reach:52,deep:.25,fin:1.3,dunk:1.3,stl:.75,dcd:1.3,blkW:.5,sec:.15,
     tk:{name:'UNGUARDABLE',desc:'rim blocks, feathery mid-range, dunks off the lob',fin:1.3,blk:.3,reach:14,mid:1.15},tkm:{blk:1.4,dunk:1.3},
     tag:'Big \u00b7 the two-way star',up:'Long wingspan, elite shot blocker, finishes everywhere',down:'Shaky from three',sc:1.06,face:{hair:'#17110d',style:'short'}},
-  {name:'Trae Young',R:{pdef:56,idef:3,stl:54,sec:55,str:14,spd:98,ath:39,three:65,mid:58,fin:26,dunk:9,ft:88,blk:12,reb:7},look:'trae',team:'Wizards',number:'11',col:'#f04a5e',skin:'#c08a62',skin2:'#a06f4c',spd:180,jump:530,zone:1.15,reach:28,deep:1.45,fin:.9,dunk:.15,stl:.55,dcd:.9,blkW:.15,sec:.1,
+  {name:'Trae Young',R:{hnd:92,pdef:56,idef:3,stl:54,sec:55,str:14,spd:98,ath:39,three:65,mid:58,fin:26,dunk:9,ft:88,blk:12,reb:7},look:'trae',team:'Wizards',number:'11',col:'#f04a5e',skin:'#c08a62',skin2:'#a06f4c',spd:180,jump:530,zone:1.15,reach:28,deep:1.45,fin:.9,dunk:.15,stl:.55,dcd:.9,blkW:.15,sec:.1,
     tk:{name:'SHOOTER BALL',desc:'huge deep window, shoots through contests, quick dash',deep:1.25,cont:.5,dcd:.6,mid:1.15},tkm:{three:1.3,green:1.4,stl:.8},
     tag:'Point guard \u00b7 the deep shooter',up:'Elite range, deadly pull-ups, quick dash',down:'Small at the rim, weak defender',sc:.92,face:{hair:'#2a1b12',style:'fade'}},
-  {name:'Deni Avdija',R:{pdef:39,idef:76,stl:26,sec:48,str:97,spd:35,ath:42,three:40,mid:62,fin:60,dunk:38,ft:76,blk:48,reb:68},look:'avdija',team:'Trail Blazers',number:'9',col:'#ff8a8a',skin:'#c08a62',skin2:'#a06f4c',spd:178,jump:570,zone:1.1,reach:42,deep:.9,fin:1.15,dunk:.8,stl:.85,dcd:1.3,blkW:.4,sec:.1,
+  {name:'Deni Avdija',R:{hnd:64,pdef:39,idef:76,stl:26,sec:48,str:97,spd:35,ath:42,three:40,mid:62,fin:60,dunk:38,ft:76,blk:48,reb:68},look:'avdija',team:'Trail Blazers',number:'9',col:'#ff8a8a',skin:'#c08a62',skin2:'#a06f4c',spd:178,jump:570,zone:1.1,reach:42,deep:.9,fin:1.15,dunk:.8,stl:.85,dcd:1.3,blkW:.4,sec:.1,
     tk:{name:'TWO-WAY',desc:'steals and blocks, quicker dash',spd:1.05,stl:.15,blk:.2},tkm:{stl:1.3,blk:1.3},
     tag:'Forward \u00b7 the versatile wing',up:'Quick hands, active defender, scores at every level',down:'No single skill is elite',sc:1.02,face:{hair:'#17110d',style:'short'}},
-  {name:'Damian Lillard',R:{pdef:67,idef:10,stl:59,sec:77,str:45,spd:89,ath:45,three:83,mid:77,fin:32,dunk:12,ft:95,blk:13,reb:21},look:'lillard',team:'Trail Blazers',number:'0',col:'#ffc2b8',skin:'#8d5a3b',skin2:'#74482f',spd:182,jump:530,zone:1.2,reach:30,deep:1.5,fin:.95,dunk:.2,stl:.6,dcd:1,blkW:.15,sec:.2,
+  {name:'Damian Lillard',R:{hnd:77,pdef:67,idef:10,stl:59,sec:77,str:45,spd:89,ath:45,three:83,mid:77,fin:32,dunk:12,ft:95,blk:13,reb:21},look:'lillard',team:'Trail Blazers',number:'0',col:'#ffc2b8',skin:'#8d5a3b',skin2:'#74482f',spd:182,jump:530,zone:1.2,reach:30,deep:1.5,fin:.95,dunk:.2,stl:.6,dcd:1,blkW:.15,sec:.2,
     tk:{name:'DEEP BALL',desc:'deep range, shoots through contests, quick dash',deep:1.2,cont:.5,dcd:.6},tkm:{three:1.3,green:1.4},
     tag:'Guard \u00b7 the sniper',up:'Elite range, cold-blooded in clutch, quick handles',down:'Slow to the rim, weak defender',sc:.95,face:{hair:'#17110d',style:'fade',beard:'stubble'}},
-  {name:'Anthony Edwards',R:{pdef:74,idef:44,stl:81,sec:52,str:72,spd:56,ath:92,three:89,mid:62,fin:66,dunk:82,ft:73,blk:60,reb:28},look:'edwards',team:'Timberwolves',number:'5',col:'#4fa3e0',skin:'#7b4b33',skin2:'#633b27',spd:186,jump:585,zone:1.15,reach:40,deep:1,fin:1.15,dunk:1.25,stl:.7,dcd:1.2,blkW:.3,sec:.1,
+  {name:'Anthony Edwards',R:{hnd:53,pdef:74,idef:44,stl:81,sec:52,str:72,spd:56,ath:92,three:89,mid:62,fin:66,dunk:82,ft:73,blk:60,reb:28},look:'edwards',team:'Timberwolves',number:'5',col:'#4fa3e0',skin:'#7b4b33',skin2:'#633b27',spd:186,jump:585,zone:1.15,reach:40,deep:1,fin:1.15,dunk:1.25,stl:.7,dcd:1.2,blkW:.3,sec:.1,
     tk:{name:'ANT MODE',desc:'explosive drives, huge dunks, fast dash',spd:1.06,dunk:1.3,fin:1.2},tkm:{dunk:1.3,two:1.1},
     tag:'Guard \u00b7 the explosive scorer',up:'Explosive leaper, drives through contact, lethal in transition',down:'Streaky from three',sc:1.02,face:{hair:'#17110d',style:'fade'}},
-  {name:'LaMelo Ball',R:{pdef:87,idef:42,stl:88,sec:78,str:5,spd:86,ath:38,three:96,mid:52,fin:14,dunk:23,ft:87,blk:20,reb:47},look:'lamelo',team:'Timberwolves',number:'1',col:'#2ed1d6',skin:'#c08a62',skin2:'#a06f4c',spd:186,jump:540,zone:1.15,reach:33,deep:1.25,fin:1,dunk:.5,stl:.7,dcd:1.2,blkW:.2,sec:.15,
+  {name:'LaMelo Ball',R:{hnd:91,pdef:87,idef:42,stl:88,sec:78,str:5,spd:86,ath:38,three:96,mid:52,fin:14,dunk:23,ft:87,blk:20,reb:47},look:'lamelo',team:'Timberwolves',number:'1',col:'#2ed1d6',skin:'#c08a62',skin2:'#a06f4c',spd:186,jump:540,zone:1.15,reach:33,deep:1.25,fin:1,dunk:.5,stl:.7,dcd:1.2,blkW:.2,sec:.15,
     tk:{name:'LAMELO SHOW',desc:'deep range, quick dash, steals',deep:1.2,spd:1.05,stl:.15},tkm:{three:1.3,stl:1.1},
     tag:'Point guard \u00b7 the showman',up:'Long-range shooter, quick handles, passes in traffic',down:'Undersized defender, weak at the rim',sc:.95,face:{hair:'#17110d',style:'short'}},
-  {name:'Nikola Jokić',R:{pdef:62,idef:98,stl:90,sec:80,str:98,spd:38,ath:59,three:55,mid:96,fin:86,dunk:44,ft:79,blk:64,reb:98},look:'jokic',team:'Nuggets',number:'15',col:'#fec524',skin:'#8d5b3b',skin2:'#74482f',spd:140,jump:500,zone:1.1,reach:46,deep:.6,fin:1.2,dunk:.4,stl:.45,dcd:1.5,blkW:.3,sec:.35,
+  {name:'Nikola Jokić',R:{hnd:76,pdef:62,idef:98,stl:90,sec:80,str:98,spd:38,ath:59,three:55,mid:96,fin:86,dunk:44,ft:79,blk:64,reb:98},look:'jokic',team:'Nuggets',number:'15',col:'#fec524',skin:'#8d5b3b',skin2:'#74482f',spd:140,jump:500,zone:1.1,reach:46,deep:.6,fin:1.2,dunk:.4,stl:.45,dcd:1.5,blkW:.3,sec:.35,
     tk:{name:'TRIPLE-DOUBLE',desc:'vision, soft touch, deadly mid-range',mid:1.2,sec:.2,fin:1.15},tkm:{two:1.2,green:1.2},
     tag:'Center \u00b7 the maestro',up:'Elite passer, soft touch, impossible to bump off the block',down:'Slow, limited athleticism',sc:1.1,face:{hair:'#17110d',style:'short',beard:'stubble'}},
-  {name:'Jamal Murray',R:{pdef:30,idef:16,stl:27,sec:94,str:49,spd:68,ath:24,three:96,mid:74,fin:43,dunk:17,ft:90,blk:26,reb:19},look:'murray',team:'Nuggets',number:'27',col:'#ffe08a',skin:'#c8956a',skin2:'#ad7a55',spd:184,jump:555,zone:1.15,reach:32,deep:1.25,fin:1.05,dunk:.4,stl:.65,dcd:1.2,blkW:.2,sec:.25,
+  {name:'Jamal Murray',R:{hnd:70,pdef:30,idef:16,stl:27,sec:94,str:49,spd:68,ath:24,three:96,mid:74,fin:43,dunk:17,ft:90,blk:26,reb:19},look:'murray',team:'Nuggets',number:'27',col:'#ffe08a',skin:'#c8956a',skin2:'#ad7a55',spd:184,jump:555,zone:1.15,reach:32,deep:1.25,fin:1.05,dunk:.4,stl:.65,dcd:1.2,blkW:.2,sec:.25,
     tk:{name:'MURRAY TIME',desc:'deep window, shoots through contests, quick dash',deep:1.2,cont:.5,dcd:.7},tkm:{three:1.2,green:1.2},
     tag:'Guard \u00b7 the streak shooter',up:'Clutch shooter, quick first step, tough through contact',down:'Average on defense, inconsistent',sc:.97,face:{hair:'#17110d',style:'fade'}},
-  {name:'Victor Wembanyama',R:{pdef:75,idef:98,stl:76,sec:58,str:86,spd:57,ath:98,three:56,mid:37,fin:66,dunk:98,ft:80,blk:98,reb:98},look:'wemby',team:'Spurs',number:'1',col:'#c4ced4',skin:'#8d6240',skin2:'#74502f',spd:164,jump:610,zone:1.1,reach:60,deep:.85,fin:1.1,dunk:1.1,stl:.5,dcd:1.3,blkW:.6,sec:-.1,
+  {name:'Victor Wembanyama',R:{hnd:36,pdef:75,idef:98,stl:76,sec:58,str:86,spd:57,ath:98,three:56,mid:37,fin:66,dunk:98,ft:80,blk:98,reb:98},look:'wemby',team:'Spurs',number:'1',col:'#c4ced4',skin:'#8d6240',skin2:'#74502f',spd:164,jump:610,zone:1.1,reach:60,deep:.85,fin:1.1,dunk:1.1,stl:.5,dcd:1.3,blkW:.6,sec:-.1,
     tk:{name:'UNICORN',desc:'huge blocks, long reach, shoots from outside',blk:.3,reach:16,mid:1.15},tkm:{blk:1.6,three:1.2},
     tag:'Center \u00b7 the unicorn',up:'Seven-footer with range, elite shot blocker',down:'Still thin, easy to bump off the ball',sc:1.15,face:{hair:'#17110d',style:'fade'}},
-  {name:'Stephon Castle',R:{pdef:74,idef:38,stl:76,sec:48,str:83,spd:56,ath:80,three:35,mid:35,fin:54,dunk:67,ft:62,blk:22,reb:42},look:'castle',team:'Spurs',number:'5',col:'#8c96a0',skin:'#5c3a28',skin2:'#4a2d1e',spd:183,jump:540,zone:1.1,reach:36,deep:.8,fin:1.1,dunk:.6,stl:.85,dcd:1.2,blkW:.25,sec:.2,
+  {name:'Stephon Castle',R:{hnd:60,pdef:74,idef:38,stl:76,sec:48,str:83,spd:56,ath:80,three:35,mid:35,fin:54,dunk:67,ft:62,blk:22,reb:42},look:'castle',team:'Spurs',number:'5',col:'#8c96a0',skin:'#5c3a28',skin2:'#4a2d1e',spd:183,jump:540,zone:1.1,reach:36,deep:.8,fin:1.1,dunk:.6,stl:.85,dcd:1.2,blkW:.25,sec:.2,
     tk:{name:'LOCKDOWN',desc:'steals and quick hands, bulldozes to the rim',stl:.15,fin:1.15,sec:.3},tkm:{stl:1.3,two:1.1},
     tag:'Guard \u00b7 the lockdown',up:'Elite on-ball defender, strong finisher, quick hands',down:'Shaky shooter, not yet a threat from deep',sc:1.02,face:{hair:'#17110d',style:'short'}},
-  {name:'Amen Thompson',R:{pdef:83,idef:58,stl:87,sec:57,str:54,spd:69,ath:89,three:5,mid:12,fin:80,dunk:98,ft:70,blk:41,reb:61},look:'amen',team:'Rockets',number:'1',col:'#ce1141',skin:'#7b4b33',skin2:'#633b27',spd:184,jump:575,zone:1.05,reach:38,deep:.75,fin:1.2,dunk:1.1,stl:.8,dcd:1.2,blkW:.3,sec:.1,
+  {name:'Amen Thompson',R:{hnd:32,pdef:83,idef:58,stl:87,sec:57,str:54,spd:69,ath:89,three:5,mid:12,fin:80,dunk:98,ft:70,blk:41,reb:61},look:'amen',team:'Rockets',number:'1',col:'#ce1141',skin:'#7b4b33',skin2:'#633b27',spd:184,jump:575,zone:1.05,reach:38,deep:.75,fin:1.2,dunk:1.1,stl:.8,dcd:1.2,blkW:.3,sec:.1,
     tk:{name:'LOCKDOWN HANDS',desc:'quicker, steals and rim pressure',spd:1.05,stl:0.1,dunk:1.1},tkm:{stl:1.3,dunk:1.1},
     tag:'Guard \u00b7 the disruptor',up:'Quick hands, athletic finisher, pesky defender',down:'Still developing as a shooter',face:{hair:'#17110d',style:'short'}},
-  {name:'Alperen \u015eeng\u00fcn',R:{pdef:60,idef:97,stl:76,sec:50,str:89,spd:35,ath:76,three:23,mid:28,fin:71,dunk:82,ft:55,blk:87,reb:89},look:'sengun',team:'Rockets',number:'28',col:'#ff8a9a',skin:'#a87650',skin2:'#8c6040',spd:150,jump:540,zone:.95,reach:50,deep:.2,fin:1.3,dunk:1.1,stl:.5,dcd:1.4,blkW:.45,sec:.25,
+  {name:'Alperen \u015eeng\u00fcn',R:{hnd:47,pdef:60,idef:97,stl:76,sec:50,str:89,spd:35,ath:76,three:23,mid:28,fin:71,dunk:82,ft:55,blk:87,reb:89},look:'sengun',team:'Rockets',number:'28',col:'#ff8a9a',skin:'#a87650',skin2:'#8c6040',spd:150,jump:540,zone:.95,reach:50,deep:.2,fin:1.3,dunk:1.1,stl:.5,dcd:1.4,blkW:.45,sec:.25,
     tk:{name:'INSIDE HUB',desc:'passes and rebounds, strong at the rim',fin:1.2,reach:8},tkm:{blk:1.3,dunk:1.1},
     tag:'Center \u00b7 the passer',up:'Great hands and passing, tough inside',down:'Slow, and no threat from deep',face:{hair:'#17110d',style:'short'}},
-  {name:'Jalen Johnson',R:{pdef:62,idef:91,stl:70,sec:60,str:64,spd:39,ath:75,three:49,mid:56,fin:59,dunk:77,ft:73,blk:28,reb:97},look:'jjohnson',team:'Hawks',number:'1',col:'#e03a3e',skin:'#c99a70',skin2:'#ab7f58',spd:176,jump:580,zone:1,reach:44,deep:.8,fin:1.2,dunk:1.3,stl:.7,dcd:1.3,blkW:.4,sec:.1,
+  {name:'Jalen Johnson',R:{hnd:64,pdef:62,idef:91,stl:70,sec:60,str:64,spd:39,ath:75,three:49,mid:56,fin:59,dunk:77,ft:73,blk:28,reb:97},look:'jjohnson',team:'Hawks',number:'1',col:'#e03a3e',skin:'#c99a70',skin2:'#ab7f58',spd:176,jump:580,zone:1,reach:44,deep:.8,fin:1.2,dunk:1.3,stl:.7,dcd:1.3,blkW:.4,sec:.1,
     tk:{name:'ALL-COURT',desc:'harder dunks, fast dash',dunk:1.3,spd:1.04},tkm:{dunk:1.3},
     tag:'Forward \u00b7 the all-rounder',up:'Explosive dunker, rebounds and handles the ball well',down:'Inconsistent jumper',face:{hair:'#17110d',style:'short'}},
-  {name:'Dyson Daniels',R:{pdef:84,idef:58,stl:98,sec:78,str:17,spd:70,ath:57,three:6,mid:74,fin:45,dunk:62,ft:48,blk:29,reb:60},look:'ddaniels',team:'Hawks',number:'5',col:'#ff6b6b',skin:'#c08a62',skin2:'#a06f4c',spd:182,jump:550,zone:1.1,reach:40,deep:1,fin:1.1,dunk:.5,stl:.9,dcd:1.2,blkW:.25,sec:.2,
+  {name:'Dyson Daniels',R:{hnd:33,pdef:84,idef:58,stl:98,sec:78,str:17,spd:70,ath:57,three:6,mid:74,fin:45,dunk:62,ft:48,blk:29,reb:60},look:'ddaniels',team:'Hawks',number:'5',col:'#ff6b6b',skin:'#c08a62',skin2:'#a06f4c',spd:182,jump:550,zone:1.1,reach:40,deep:1,fin:1.1,dunk:.5,stl:.9,dcd:1.2,blkW:.25,sec:.2,
     tk:{name:'THIEF MODE',desc:'nearly impossible to strip, grabs steals',stl:0.15,sec:0.2},tkm:{stl:1.4},
     tag:'Guard \u00b7 the thief',up:'Top-tier steals, smart passer, fast dash',down:'Rarely dunks, average finisher',face:{hair:'#17110d',style:'short'}},
-  {name:'Jalen Brunson',R:{pdef:43,idef:5,stl:21,sec:94,str:24,spd:96,ath:13,three:70,mid:84,fin:48,dunk:9,ft:82,blk:10,reb:10},look:'brunson',team:'Knicks',number:'11',col:'#f58426',skin:'#c08a62',skin2:'#a06f4c',spd:178,jump:530,zone:1.2,reach:30,deep:1.3,fin:1,dunk:.25,stl:.6,dcd:1,blkW:.15,sec:.3,
+  {name:'Jalen Brunson',R:{hnd:85,pdef:43,idef:5,stl:21,sec:94,str:24,spd:96,ath:13,three:70,mid:84,fin:48,dunk:9,ft:82,blk:10,reb:10},look:'brunson',team:'Knicks',number:'11',col:'#f58426',skin:'#c08a62',skin2:'#a06f4c',spd:178,jump:530,zone:1.2,reach:30,deep:1.3,fin:1,dunk:.25,stl:.6,dcd:1,blkW:.15,sec:.3,
     tk:{name:'CLUTCH',desc:'shoots through contests, deep range',deep:1.2,cont:0.4},tkm:{three:1.3,two:1.1},
     tag:'Guard \u00b7 the sharpshooter',up:'Clutch shooter, excellent ball security',down:'Limited above the rim',face:{hair:'#17110d',style:'short'}},
-  {name:'Karl-Anthony Towns',R:{pdef:39,idef:98,stl:46,sec:31,str:97,spd:35,ath:81,three:51,mid:33,fin:49,dunk:85,ft:88,blk:47,reb:98},look:'kat',team:'Knicks',number:'32',col:'#2a7bd6',skin:'#7b4b33',skin2:'#633b27',spd:156,jump:555,zone:1,reach:50,deep:.9,fin:1.1,dunk:.9,stl:.45,dcd:1.3,blkW:.4,sec:.05,
+  {name:'Karl-Anthony Towns',R:{hnd:17,pdef:39,idef:98,stl:46,sec:31,str:97,spd:35,ath:81,three:51,mid:33,fin:49,dunk:85,ft:88,blk:47,reb:98},look:'kat',team:'Knicks',number:'32',col:'#2a7bd6',skin:'#7b4b33',skin2:'#633b27',spd:156,jump:555,zone:1,reach:50,deep:.9,fin:1.1,dunk:.9,stl:.45,dcd:1.3,blkW:.4,sec:.05,
     tk:{name:'STRETCH',desc:'long-range shots and blocks',deep:1.2,blk:0.2},tkm:{three:1.3,blk:1.2},
     tag:'Big \u00b7 the shooter',up:'Stretch big who shoots from deep, strong rebounder',down:'Less mobile, weaker on defense',face:{hair:'#17110d',style:'short'}},
-  {name:'Paolo Banchero',R:{pdef:18,idef:85,stl:16,sec:54,str:98,spd:65,ath:49,three:25,mid:21,fin:53,dunk:67,ft:69,blk:41,reb:88},look:'banchero',team:'Magic',number:'5',col:'#0077c0',skin:'#b07a54',skin2:'#8f6141',spd:168,jump:570,zone:1,reach:44,deep:.75,fin:1.25,dunk:1.3,stl:.6,dcd:1.4,blkW:.35,sec:.1,
+  {name:'Paolo Banchero',R:{hnd:45,pdef:18,idef:85,stl:16,sec:54,str:98,spd:65,ath:49,three:25,mid:21,fin:53,dunk:67,ft:69,blk:41,reb:88},look:'banchero',team:'Magic',number:'5',col:'#0077c0',skin:'#b07a54',skin2:'#8f6141',spd:168,jump:570,zone:1,reach:44,deep:.75,fin:1.25,dunk:1.3,stl:.6,dcd:1.4,blkW:.35,sec:.1,
     tk:{name:'POWER MOVE',desc:'finishes through contact, bulldozes inside',fin:1.2,dunk:1.2},tkm:{dunk:1.3},
     tag:'Forward \u00b7 the powerhouse',up:'Strong finisher, creates his own shot',down:'Average range and slow on the break',face:{hair:'#17110d',style:'short'}},
-  {name:'Franz Wagner',R:{pdef:60,idef:64,stl:72,sec:80,str:55,spd:35,ath:33,three:27,mid:56,fin:45,dunk:55,ft:84,blk:26,reb:52},look:'wagner',team:'Magic',number:'22',col:'#3d9be9',skin:'#b07a54',skin2:'#8f6141',spd:176,jump:555,zone:1.05,reach:42,deep:.95,fin:1.1,dunk:.8,stl:.75,dcd:1.3,blkW:.3,sec:.15,
+  {name:'Franz Wagner',R:{hnd:66,pdef:60,idef:64,stl:72,sec:80,str:55,spd:35,ath:33,three:27,mid:56,fin:45,dunk:55,ft:84,blk:26,reb:52},look:'wagner',team:'Magic',number:'22',col:'#3d9be9',skin:'#b07a54',skin2:'#8f6141',spd:176,jump:555,zone:1.05,reach:42,deep:.95,fin:1.1,dunk:.8,stl:.75,dcd:1.3,blkW:.3,sec:.15,
     tk:{name:'ON THE MOVE',desc:'quick dash and steals',dcd:0.7,stl:0.08},tkm:{stl:1.2,two:1.1},
     tag:'Forward \u00b7 the versatile',up:'Smart two-way player, reliable from mid-range',down:'Not an elite dunker',face:{hair:'#17110d',style:'short'}},
-  {name:'Scottie Barnes',R:{pdef:60,idef:98,stl:97,sec:53,str:74,spd:35,ath:88,three:23,mid:69,fin:53,dunk:89,ft:76,blk:98,reb:79},look:'barnes',team:'Raptors',number:'4',col:'#ce1141',skin:'#6f4430',skin2:'#583522',spd:172,jump:560,zone:1,reach:44,deep:.6,fin:1.15,dunk:1,stl:.85,dcd:1.3,blkW:.35,sec:.1,
+  {name:'Scottie Barnes',R:{hnd:47,pdef:60,idef:98,stl:97,sec:53,str:74,spd:35,ath:88,three:23,mid:69,fin:53,dunk:89,ft:76,blk:98,reb:79},look:'barnes',team:'Raptors',number:'4',col:'#ce1141',skin:'#6f4430',skin2:'#583522',spd:172,jump:560,zone:1,reach:44,deep:.6,fin:1.15,dunk:1,stl:.85,dcd:1.3,blkW:.35,sec:.1,
     tk:{name:'SHUTDOWN',desc:'blocks and steals, bulldozes',stl:0.1,blk:0.2},tkm:{blk:1.4,stl:1.2},
     tag:'Forward \u00b7 the defender',up:'Elite defender, great handles for his size',down:'Weak outside shot',face:{hair:'#17110d',style:'short'}},
-  {name:'Kawhi Leonard',R:{pdef:92,idef:59,stl:98,sec:80,str:74,spd:44,ath:88,three:78,mid:82,fin:81,dunk:48,ft:91,blk:31,reb:67},look:'kawhi',team:'Raptors',number:'2',col:'#a5acaf',skin:'#7b4b33',skin2:'#633b27',spd:170,jump:555,zone:1.05,reach:42,deep:.95,fin:1.1,dunk:.6,stl:.8,dcd:1.2,blkW:.3,sec:.3,
+  {name:'Kawhi Leonard',R:{hnd:49,pdef:92,idef:59,stl:98,sec:80,str:74,spd:44,ath:88,three:78,mid:82,fin:81,dunk:48,ft:91,blk:31,reb:67},look:'kawhi',team:'Raptors',number:'2',col:'#a5acaf',skin:'#7b4b33',skin2:'#633b27',spd:170,jump:555,zone:1.05,reach:42,deep:.95,fin:1.1,dunk:.6,stl:.8,dcd:1.2,blkW:.3,sec:.3,
     tk:{name:'CLAMP',desc:'hard to strip, steals',sec:0.3,stl:0.1},tkm:{stl:1.3},
     tag:'Forward \u00b7 the cool hand',up:'Hard to guard, great ball security and steals',down:'Rarely dunks, slower in transition',face:{hair:'#17110d',style:'braids'}},
-  {name:'Michael Porter Jr.',R:{pdef:41,idef:63,stl:58,sec:51,str:52,spd:35,ath:52,three:84,mid:30,fin:76,dunk:70,ft:85,blk:21,reb:82},look:'mpj',team:'Nets',number:'1',col:'#c0c5ca',skin:'#c08a62',skin2:'#a06f4c',spd:170,jump:540,zone:1.15,reach:36,deep:1.35,fin:.95,dunk:.6,stl:.5,dcd:1.2,blkW:.2,sec:.2,
+  {name:'Michael Porter Jr.',R:{hnd:43,pdef:41,idef:63,stl:58,sec:51,str:52,spd:35,ath:52,three:84,mid:30,fin:76,dunk:70,ft:85,blk:21,reb:82},look:'mpj',team:'Nets',number:'1',col:'#c0c5ca',skin:'#c08a62',skin2:'#a06f4c',spd:170,jump:540,zone:1.15,reach:36,deep:1.35,fin:.95,dunk:.6,stl:.5,dcd:1.2,blkW:.2,sec:.2,
     tk:{name:'DEEP RANGE',desc:'bigger three window, quick release',deep:1.3,cont:0.3},tkm:{three:1.4},
     tag:'Forward \u00b7 the sniper',up:'Deadly from three, quick release',down:'Weak defender, rarely blocks shots',face:{hair:'#17110d',style:'short'}},
-  {name:'Julius Randle',R:{pdef:46,idef:50,stl:61,sec:55,str:97,spd:35,ath:30,three:30,mid:42,fin:70,dunk:62,ft:74,blk:15,reb:62},look:'randle',team:'Nets',number:'30',col:'#7d8389',skin:'#8d5a3b',skin2:'#74482f',spd:156,jump:540,zone:.95,reach:48,deep:.5,fin:1.35,dunk:1.2,stl:.55,dcd:1.3,blkW:.4,sec:.05,
+  {name:'Julius Randle',R:{hnd:42,pdef:46,idef:50,stl:61,sec:55,str:97,spd:35,ath:30,three:30,mid:42,fin:70,dunk:62,ft:74,blk:15,reb:62},look:'randle',team:'Nets',number:'30',col:'#7d8389',skin:'#8d5a3b',skin2:'#74482f',spd:156,jump:540,zone:.95,reach:48,deep:.5,fin:1.35,dunk:1.2,stl:.55,dcd:1.3,blkW:.4,sec:.05,
     tk:{name:'PAINT POWER',desc:'bulldozes inside, finishes through contact',fin:1.3,dunk:1.2},tkm:{dunk:1.2,two:1.1},
     tag:'Forward \u00b7 the bruiser',up:'Powerful finisher, strong inside',down:'Poor from deep, slow to recover',face:{hair:'#17110d',style:'short'}},
-  {name:'Jayson Tatum',R:{pdef:70,idef:86,stl:62,sec:76,str:43,spd:50,ath:65,three:75,mid:31,fin:66,dunk:63,ft:79,blk:30,reb:89},look:'tatum',team:'Celtics',number:'0',col:'#007a33',skin:'#c08a62',skin2:'#a06f4c',spd:178,jump:565,zone:1.1,reach:42,deep:.9,fin:1.2,dunk:1.1,stl:.6,dcd:1.2,blkW:.3,sec:.2,
+  {name:'Jayson Tatum',R:{hnd:63,pdef:70,idef:86,stl:62,sec:76,str:43,spd:50,ath:65,three:75,mid:31,fin:66,dunk:63,ft:79,blk:30,reb:89},look:'tatum',team:'Celtics',number:'0',col:'#007a33',skin:'#c08a62',skin2:'#a06f4c',spd:178,jump:565,zone:1.1,reach:42,deep:.9,fin:1.2,dunk:1.1,stl:.6,dcd:1.2,blkW:.3,sec:.2,
     tk:{name:'ISO SCORER',desc:'unstoppable one-on-one, deadly fadeaways',deep:1.15,fin:1.1,cont:.4},tkm:{two:1.3,three:1.2},
     tag:'Forward \u00b7 the scorer',up:'Smooth scorer, great from mid-range and three, strong rebounder',down:'Can be streaky late in games',face:{hair:'#17110d',style:'short'}},
-  {name:'Paul George',R:{pdef:60,idef:66,stl:98,sec:48,str:50,spd:35,ath:27,three:74,mid:57,fin:34,dunk:30,ft:77,blk:37,reb:50},look:'george',team:'Celtics',number:'13',col:'#1d6b3a',skin:'#8d5a3b',skin2:'#74482f',spd:176,jump:555,zone:1.1,reach:40,deep:1.2,fin:1.05,dunk:.7,stl:.85,dcd:1.2,blkW:.35,sec:.15,
+  {name:'Paul George',R:{hnd:36,pdef:60,idef:66,stl:98,sec:48,str:50,spd:35,ath:27,three:74,mid:57,fin:34,dunk:30,ft:77,blk:37,reb:50},look:'george',team:'Celtics',number:'13',col:'#1d6b3a',skin:'#8d5a3b',skin2:'#74482f',spd:176,jump:555,zone:1.1,reach:40,deep:1.2,fin:1.05,dunk:.7,stl:.85,dcd:1.2,blkW:.35,sec:.15,
     tk:{name:'LOCKDOWN WING',desc:'tough on defense, quick hands for steals',stl:.12,sec:.2},tkm:{stl:1.3,three:1.2},
     tag:'Wing \u00b7 the defender',up:'Excellent perimeter defender, reliable three-point shooter',down:'Less explosive finishing',face:{hair:'#17110d',style:'short'}}
 ];
@@ -497,11 +497,11 @@ CH.forEach(c=>{
 const BODY={jordan:[78,4],lebron:[81,3],curry:[74,2],yaxel:[80,4],bam:[81,6],giannis:[83,4],mitchell:[73,4],mobley:[83,7],kyrie:[74,4],flagg:[81,7],kobe:[78,4],shaq:[85,5],luka:[79,4],reaves:[77,3],shai:[78,4],chet:[84,6],maxey:[74,2],brown:[78,4],duren:[81,6],cade:[77,4],ad:[82,8],trae:[73,1],avdija:[80,3],lillard:[74,2],edwards:[76,5],lamelo:[79,4],jokic:[83,6],murray:[76,3],wemby:[88,5],castle:[78,3]};
 CH.forEach(c=>{const b=BODY[c.look];if(!b)return;c.sc=Math.pow(b[0]/79,.75);c.reach=Math.round(36+2.2*(b[1]-2))});
 /* ---------- ratings (0-99) -> engine parameters ----------
-   R holds the 13 skill ratings computed from Basketball-Reference stats (see the ratings notes). Speed, strength and defense
+   R holds the 14 skill ratings (hnd = handles: 25% USG%, 50% AST%, 25% AST/TOV, big-man discount, small judgment tweaks for elite dribblers like Kyrie; Lendeborg is a rookie judgment; LeBron, Jordan, Kobe and Shaq use prime-year averages: 2008-13, 1987-93, 2005-10, 1998-2003) computed from Basketball-Reference stats (see the ratings notes). Speed, strength and defense
    are partly proxies because tracking data (sprint speed, rim defense) is not public. Every engine value below is a straight
    line from a rating, spanning the same range the hand-tuned values used to cover. */
-const RLAB={pdef:'Perimeter defense',idef:'Interior defense',stl:'Stealing',sec:'Ball security',str:'Strength',spd:'Speed',ath:'Athleticism',three:'3-point shooting',mid:'Mid-range',fin:'Finishing',dunk:'Dunking',ft:'Free throws',blk:'Blocking',reb:'Rebounding'};
-const RABB={pdef:'PDEF',idef:'IDEF',stl:'STL',sec:'BALL',str:'STR',spd:'SPD',ath:'ATH',three:'3PT',mid:'MID',fin:'FIN',dunk:'DNK',ft:'FT',blk:'BLK',reb:'REB'};
+const RLAB={pdef:'Perimeter defense',idef:'Interior defense',stl:'Stealing',sec:'Ball security',hnd:'Handles',str:'Strength',spd:'Speed',ath:'Athleticism',three:'3-point shooting',mid:'Mid-range',fin:'Finishing',dunk:'Dunking',ft:'Free throws',blk:'Blocking',reb:'Rebounding'};
+const RABB={pdef:'PDEF',idef:'IDEF',stl:'STL',sec:'BALL',hnd:'HNDL',str:'STR',spd:'SPD',ath:'ATH',three:'3PT',mid:'MID',fin:'FIN',dunk:'DNK',ft:'FT',blk:'BLK',reb:'REB'};
 const RKEYS=Object.keys(RLAB);
 const rCol=r=>r>=75?'#4fd08a':r>=50?'#ffb347':r>=30?'#e8786a':'#8a5a5a';
 const rLevel=r=>r>=90?'Elite':r>=75?'Great':r>=60?'Good':r>=45?'Average':r>=30?'Weak':'Poor';
@@ -858,7 +858,11 @@ const ANIMS={
   bbdash:{d:.4,pose:s=>({a1:3.3-.8*sn(PI*s),lean:-.2*sn(PI*s)})},
   stepback:{d:.45,pose:s=>({lean:.28*sn(PI*s)})},
   /* the step through: the ball stays low at the hip, the body leans into the rise, the lead foot reaches forward and the trailing leg tucks */
-  stepthru:{d:.5,pose:s=>{const k=sn(PI*s);return{a1:-.45,a2:.35,lean:.24*k+.04,legs:[12-8*s,-6-6*k,-12+6*s,-12]}}},
+  /* the step through: phase 1 (the step) the lead foot reaches out, the trailing leg swings through with the ball held low and carried across the body;
+     phase 2 (the hop, from s=.18) the body rises, tucks, and the ball comes up to the release */
+  stepthru:{d:1,pose:s=>{
+    if(s<.18){const u=s/.18,p1=sm(u),k=sn(PI*u);return{a1:-.45-.35*k,a2:.35,lean:.22*p1,legs:[4+30*p1,-8*k,-14+28*p1,-4*k]}}
+    const q=(s-.18)/.82,e=sm(Math.min(1,q*1.4)),k=sn(PI*q);return{a1:-.45+1.65*e,a2:.4,dy:-4*k,lean:.22*(1-q)+.04,legs:[34-6*q,-10*k,14-4*q,-6*k]}}},
   /* a step through released in the paint or early mid-range: an underhand flick up from the hip, like an underhand layup */
   /* the flick: the ball stays low at the hip, the arm swings up through the release (about 0.16s in, when the ball leaves the hand) and follows through */
   stepUnder:{d:.45,rel:.16,pose:s=>({a1:-.45+1.95*sm(Math.min(1,s/.36)),a2:.3,lean:.1*sn(PI*s),legs:[12,-8,-10,-12]})},
@@ -881,6 +885,8 @@ const ANIMS={
   behindback:{d:.5,pose:s=>({a1:3-1.6*sm(s),a2:.9,lean:.12*sn(PI*s),legs:[10,-14,-4,0]})},
   jumper:{d:.4,pose:s=>({a1:1.35,a2:.9})},
   fadeaway:{d:.45,pose:s=>({lean:.3+.1*s,a1:1.4,a2:.5,legs:[10,-12,-12,-10]})},
+  /* the pull-up: the body drives forward into the jump, the ball comes up from the hip and is pushed into the release */
+  pullup:{d:.5,pose:s=>({lean:.24*sm(Math.min(1,s*1.5))+.04,a1:1.0+.35*sm(s),a2:.8,dy:-3*sn(PI*s),legs:[20,-14,-10,-6]})},
   onelegfade:{d:.5,pose:s=>({lean:.32,a1:1.45,a2:.4,legs:[26,-18,-8,-6]})},
   turnaround:{d:.45,pose:s=>({sx:-1+2*sm(clamp(s*2,0,1)),a1:1.35,a2:.9})},
   shimmy:{d:.9,pose:s=>({dx:sn(s*PI*12)*3,a1:.3,a2:.3,dy:-2*Math.abs(sn(s*PI*6))})},
@@ -914,10 +920,12 @@ const NAMES={layup:'LAYUP',fingerroll:'FINGER ROLL',scoop:'SCOOP',floater:'FLOAT
   upunder:'UP & UNDER',doubleclutch:'DOUBLE CLUTCH',behindback:'BEHIND THE BACK',
   stepback:'STEPBACK',hopback:'HOP BACK',crossback:'CROSS STEPBACK',harden:'HARDEN STEPBACK',kyrie:'KYRIE SHAKE',
   spin:'SPIN MOVE',crossover:'CROSSOVER',hesi:'HESITATION',bbdash:'BEHIND THE BACK',
-  jumper:'JUMPER',fadeaway:'FADEAWAY',onelegfade:'ONE-LEG FADE',turnaround:'TURNAROUND',
+  jumper:'JUMPER',fadeaway:'FADEAWAY',pullup:'PULL-UP',onelegfade:'ONE-LEG FADE',turnaround:'TURNAROUND',
   tomahawk:'TOMAHAWK',twohand:'TWO-HAND SLAM',windmill:'WINDMILL',betweenlegs:'BETWEEN THE LEGS',threesixty:'360 DUNK',
   backscratch:'BACKSCRATCHER',dunk180:'180 DUNK',backboard:'OFF THE BACKBOARD',jordan:'FREE-THROW LINE',shimmy:'SHIMMY',flex:'FLEX',nightnight:'NIGHT NIGHT',
   dametime:'DAME TIME',shrug:'THE SHRUG',chestpound:'CHEST POUND',wag:'NOT IN MY HOUSE',hush:'HUSH',bow:'BOW & ARROW',poster:'POSTER!',posterblock:'POSTERIZED OVER THE BLOCK',snatchblock:'SNATCH BLOCK'};
+/* the shot animations: while one plays, the player faces the rim */
+const SHOT_ANIMS=new Set(['jumper','fadeaway','pullup','onelegfade','stepUnder','stepHigh']);
 const RARE=new Set(['upunder','doubleclutch','behindback','harden','kyrie','bbdash','onelegfade','betweenlegs','threesixty','jordan','backboard','backscratch','dunk180','nightnight','dametime','shrug','bow','hush','poster','posterblock','snatchblock']);
 const BANNER=new Set();
 const LAYUPS=[['layup',1],['fingerroll',1],['scoop',1],['floater',1],['teardrop',1],['eurostep',1],['reverse',1],['upunder',1],['doubleclutch',1],['behindback',1]];
@@ -972,7 +980,9 @@ function celebrate(p,nm){p.anim={n:nm,t:0,d:ANIMS[nm].d};announce(p,nm,true)}
 const TK_DUR=16;
 const TKV={two:.1,three:.16,green:.06,ftMade:.06,ftMiss:-.06,dunk:.12,poster:.08,blk:.16,stl:.14,miss:-.05,air:-.09,open:-.1,travel:-.05,
   /* the player who fouls loses a little, like a bad contest. Free throws the fouled player takes don't affect him. */
-  foul:-.05};
+  foul:-.05,
+  /* an ankle breaker: the defender is fooled by a dash or a crossover and goes down */
+  ankle:.1};
 /* a trait that only applies while this player is in takeover */
 function T(p,k,d){return p.tkOn&&p.ch.tk&&p.ch.tk[k]!==undefined?p.ch.tk[k]:d}
 function tkGain(p,ev){
@@ -1035,9 +1045,10 @@ function contestOf(p,o){
 /* Frost: a cold streak. Every missed field goal after the first one in a row adds a level (1 to 6, shown as a snowflake by the name).
    Each level shrinks the shot windows a tiny bit (FROST_MAX at level 6). Any made shot clears it. Free throws neither add nor clear it.
    While a player's takeover is active frost cannot build, and starting a takeover clears any frost. */
-const FROST_MAX=.11,FROST_LV=6;
+const FROST_MAX=.18,FROST_LV=6;
 function frostMiss(p,n=1){
   if(p.tkOn)return;
+  p.frostMade=0;
   p.ms=(p.ms||0)+n;
   p.frost=clamp(p.ms-1,0,FROST_LV);
 }
@@ -1187,13 +1198,16 @@ function startMatch(chIdx,ch2,cb,two,lvl){
 
 /* ---------- players ---------- */
 function stepPlayer(p,o,inp,dt,act){
-  p.dashCd=Math.max(0,p.dashCd-dt);p.dash=Math.max(0,p.dash-dt);
+  p.dashCd=Math.max(0,p.dashCd-dt);p.dash=Math.max(0,p.dash-dt);p.dashT=Math.min(9,(p.dashT===undefined?9:p.dashT)+dt);
   p.stun=Math.max(0,p.stun-dt);p.flash=Math.max(0,p.flash-dt);p.nobar=Math.max(0,(p.nobar||0)-dt);
   if(p.cfx){p.cfx.t-=dt;if(p.cfx.t<=0)p.cfx=null}p.protect=Math.max(0,p.protect-dt);p.step=Math.max(0,p.step-dt);p.stealCd=Math.max(0,p.stealCd-dt);const wasFake=p.fakeT>0;p.fakeT=Math.max(0,p.fakeT-dt);
   /* an advanced pump fake ends: the player may take one step toward the rim. Without the ball the lock is released. */
   if(wasFake&&p.fakeT<=0&&p.fakeLock)p.stepReady=true;
   if(!p.has){p.fakeLock=false;p.stepReady=false;p.stepJump=0}p.fakeCd=Math.max(0,p.fakeCd-dt);
   if(p.pend)p.pend.t-=dt;
+  /* ankle breakers: a short cooldown, and a pending check that is judged a moment after the move so the defender's reaction can be seen */
+  p.ankleCd=Math.max(0,(p.ankleCd||0)-dt);p.kindSince=(p.kindSince||0)+dt;
+  if(p.ankleChk){p.ankleChk.t-=dt;if(p.ankleChk.t<=0){const c=p.ankleChk;p.ankleChk=null;if(p.has&&!p.dunking&&p.y>=FLOOR-4&&!p.meter)resolveAnkle(p,o,c)}}
   if(p.anim){p.anim.t+=dt*(p.anim.slow||1);if(p.anim.t>=p.anim.d)p.anim=null}
   if(p.dunking){stepDunk(p,o,dt);return}
   if(p.hang>0){p.hang=Math.max(0,p.hang-dt);p.vx=0;p.vy=0;return}
@@ -1211,20 +1225,28 @@ function stepPlayer(p,o,inp,dt,act){
   if(inp.sup){inp.sup=0;if(can&&!ftLock&&p.to>=1&&!p.tkOn)startTakeover(p);else if(can&&!ftLock&&!p.tkOn)p.nobar=.25}
   if(inp.steal){inp.steal=0;if(can&&!ftLock&&p.stealCd<=0)trySteal(p,o)}
   /* locked after an advanced pump fake: the one allowed move is a single step toward the rim, pressed once */
-  if(can&&!ftLock&&p.fakeLock&&p.stepReady&&(inp.r-inp.l)*p.ad>0){p.stepReady=false;p.dash=.21;p.dashDir=p.ad;puffDust(p,p.ad);sfx('dash');msg('STEP THRU',p.x,p.y-120,'#7fe0d8');
+  if(can&&!ftLock&&p.fakeLock&&p.stepReady&&(inp.r-inp.l)*p.ad>0){p.stepReady=false;p.push={vx:p.ad*250,t:.2};p.anim={n:'stepthru',t:0,d:1};puffDust(p,p.ad);sfx('dash');msg('STEP THRU',p.x,p.y-120,'#7fe0d8');
     /* the jump follows the dash: it starts as the dash ends, so the two run together */
     p.fakeLock=false;p.stepJump=.18}
   if(p.stepJump>0){p.stepJump-=dt;if(p.stepJump<=0&&p.has&&p.y>=FLOOR-1){p.stepJump=0;p.vy=-p.ch.jump;p.jumpX=p.x;p.meter={t:0,m:0,cp:contestOf(p,o)};p.stepShot=true;p.toVx=p.ad*170;rollLong(p);
       /* the step through rises and drives forward into the finish (like the NBA step-through: a forward lean, the ball carried low) */
-      p.push={vx:p.ad*170,t:.45};p.anim={n:'stepthru',t:0,d:.5}}}
+      p.push={vx:p.ad*190,t:.45}}}
   let dir=(can&&!ftLock&&!p.fakeLock)?(inp.r-inp.l):0;
   if(p.dash>0)dir=p.dashDir;
   const sp=p.ch.spd*T(p,'spd',1)*(p.dash>0?2.3:1);
+  /* a sharp reversal while running with the ball is a crossover: fast one way, then the input flips. Armed again once the player has slowed. */
+  if(p.rvArm===undefined)p.rvArm=true;
+  if(p.has&&!airBefore&&!p.dash&&!p.meter&&dir&&Math.abs(p.vx)>130&&Math.sign(p.vx)===-dir&&p.rvArm){p.rvArm=false;queueAnkle(p,o,'cross',dir)}
+  if(Math.abs(p.vx)<70)p.rvArm=true;
   p.vx+=(dir*sp-p.vx)*Math.min(1,dt*(airBefore?4:9));
-  if(p.has&&p.dash>0&&p.dashDir===-p.ad)p.face=p.ad;else if(dir)p.face=dir;else if(p.has)p.face=p.ad;
+  /* a jump shot always faces the rim (layups keep their own facing) */
+  if((p.meter&&!layupNow(p))||(p.anim&&SHOT_ANIMS.has(p.anim.n)))p.face=p.ad;else if(p.has&&p.dash>0&&p.dashDir===-p.ad)p.face=p.ad;else if(dir)p.face=dir;else if(p.has)p.face=p.ad;
   if(can&&pressedJ&&!airBefore){
     if(!ftLock){p.vy=-p.ch.jump;p.jumpX=p.x;p.toVx=p.vx;rollLong(p)}p.fakeT=0;p.fakeLock=false;p.stepReady=false;if(p.anim&&p.anim.n==='fake')p.anim=null;
     if(p.has&&!p.dunking)p.meter={t:0,m:0,cp:contestOf(p,o)};
+    /* a shot taken right out of a dash: backward is a fadeaway, forward is a pull-up. The animation starts at the jump so the dash flows into it */
+    p.dashShot=null;
+    if(p.has&&!p.dunking&&p.dashT<=.4){const ds=p.dashDir===-p.ad?'fadeaway':'pullup';p.dashShot=ds;p.anim={n:ds,t:0,d:ANIMS[ds].d,slow:.45};announce(p,ds,true)}
     else if(o.fakeT>0&&Math.abs(o.x-p.x)<140&&p.dash<=0)p.bit=true;
   }
   if(p.push){p.push.t-=dt;p.vx=p.push.vx;if(p.push.t<=0)p.push=null}
@@ -1269,12 +1291,52 @@ function startFake(p){
 }
 function startDash(p,o,inp){
   const dir=(inp.r-inp.l)||p.face;
-  p.dash=.26;p.dashCd=(p.ch.dcd||1.4)*T(p,'dcd',1);p.dashDir=dir;sfx('dash');
-  if(p.has){
-    p.protect=.55;puffDust(p,dir);
-    if(dir===-p.ad){const nm=pick(STEPBACKS);p.anim={n:nm,t:0,d:ANIMS[nm].d};p.step=1.3;announce(p,nm,true)}
-    else if(Math.abs(o.x-p.x)<110){const nm=pick(DASHMOVES);p.anim={n:nm,t:0,d:ANIMS[nm].d};announce(p,nm,true)}
-  }
+  p.dash=.26;p.dashCd=(p.ch.dcd||1.4)*T(p,'dcd',1);p.dashDir=dir;p.dashT=0;sfx('dash');
+  if(p.has){p.protect=.55;puffDust(p,dir);if(dir===-p.ad)p.step=1.3;queueAnkle(p,o,'dash',dir)}
+}
+/* ---------- ankle breakers ----------
+   A dash with the ball or a sharp reversal while running (a crossover) can fool the defender. The check is made a moment after the move
+   (so the defender's reaction can be read) and it is not guaranteed. It is built on four things:
+     1. execution: the defender about 62px away is best; repeating the same move is read, mixing moves is not
+     2. defender reaction: moving the opposite way from where the move goes (a wrong-footed defender) raises the odds a lot; moving with it kills them
+     3. the mover's ball security and speed ratings
+     4. the defender's perimeter defense and speed ratings
+   A pump fake does not count; it already has its own bite. */
+const ANKLE_CD=1.2,ANKLE_DELAY=.1;
+function queueAnkle(p,o,kind,md){
+  if(!p.has||(p.ankleCd||0)>0||p.ankleChk||st.ft)return;
+  p.ankleChk={t:ANKLE_DELAY,k:kind,md,rep:p.lastKind===kind&&p.kindSince<2,vary:!!p.lastKind&&p.lastKind!==kind&&p.kindSince<1.4};
+  p.lastKind=kind;p.kindSince=0;p.ankleCd=ANKLE_CD;
+}
+/* odds (0 to .9) that the defender is fooled by this move right now; kept apart so it can be tested */
+function ankleOdds(p,o,c){
+  const ag=Math.abs(o.x-p.x),front=(o.x-p.x)*p.ad;
+  if(front<-10||ag>135||o.fall||o.dunking||o.stun>0)return 0;
+  const R=p.ch.R||{},Ro=o.ch.R||{};
+  const att=(.65*(R.hnd||50)+.35*(R.spd||50))/99,def=(.6*(Ro.pdef||50)+.4*(Ro.spd||50))/99;
+  let q=1-clamp(Math.abs(ag-62)/75,0,1);
+  q*=c.rep?.65:c.vary?1.15:1;
+  /* did he commit the wrong way? positive when he is moving against where the move goes */
+  const os=Math.max(60,o.ch.spd);
+  let wv=clamp(-(o.vx*c.md)/(os*.7),-1,1);
+  /* in takeover the wrong-way bonus is trimmed by 15%, so a defender guessing wrong is a bit less of a sure thing */
+  if(p.tkOn&&wv>0)wv*=.85;
+  const P=.30*(.3+.7*clamp(q,0,1.15))+.45*(att-def)+.42*wv*(1.15-.5*def)-.06+(o.y<FLOOR-4?.25:0);
+  /* less often than before: the odds are scaled to 60%. In takeover the mover is much more dangerous: 1.35x */
+  return clamp(P*.6*(p.tkOn?1.35:1),.02,.9);
+}
+function resolveAnkle(p,o,c){
+  if(Math.random()>=ankleOdds(p,o,c))return;
+  startFall(o,p,'ankle');o.fall.rec=1.65;
+  tkGain(p,'ankle');
+  msg('ANKLE BREAKER',p.x,p.y-150,'#ffd166');
+  /* the moment: a freeze frame, gold sparks at his feet, the crowd goes up, and the mover blows by with a flourish */
+  st.hitstop=Math.max(st.hitstop||0,.07);
+  st.flash=Math.max(st.flash||0,.5);st.shake=Math.max(st.shake,.25);
+  st.cheerLvl=Math.max(st.cheerLvl,.8);cheer(.4,1.4);
+  for(let i=0;i<14;i++){const a=-Math.PI/2+(Math.random()-.5)*2.6,sp=120+Math.random()*180;
+    emit({x:o.x+(Math.random()-.5)*16,y:FLOOR-4,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:.35+Math.random()*.25,size:1.8+Math.random()*2,col:Math.random()<.5?'#ffd34d':'#fff3b0',g:420,add:true,shrink:true})}
+  if(!p.anim)p.anim={n:'crossover',t:0,d:ANIMS.crossover.d};
 }
 /* the shove: on offense, the steal button pushes the defender in front back. Only on the ground, only at arm's length. It costs a little of the takeover bar; without enough, the bar shakes red. */
 function shoveMove(p,o){
@@ -1291,8 +1353,13 @@ function shoveMove(p,o){
 }
 function trySteal(p,o){
   if(p.has){shoveMove(p,o);return}
+  /* the hand is checked where it is at the click, before the swipe starts */
+  const hp=handPos(p),b=st.ball;
+  const handOn=o.has&&Math.hypot(hp.x-b.x,hp.y-b.y)<24;
   p.stealCd=.9;p.anim={n:'swipe',t:0,d:.22};
-  if(o.has&&o.protect<=0&&o.stun<=0&&!o.dunking&&o.y>=FLOOR-4&&Math.abs(p.x-o.x)<48&&Math.abs(p.y-o.y)<50&&(o.x-p.x)*p.face>=-8){
+  /* a steal works if the hand reaches the ball, or if the body is close and facing the ball handler */
+  const bodyNear=Math.abs(p.x-o.x)<48&&Math.abs(p.y-o.y)<50&&(o.x-p.x)*p.face>=-8;
+  if(o.has&&o.protect<=0&&o.stun<=0&&!o.dunking&&o.y>=FLOOR-4&&(handOn||bodyNear)){
     if(Math.random()<((p.ch.stl||.7)+T(p,'stl',0))*(1-Math.min(.9,(o.ch.sec||0)+T(o,'sec',0)))){steal(p,o);return}
   }
   p.stun=.3;
@@ -1335,6 +1402,7 @@ function releaseShot(p,o){
   if(layupNow(p)){
     launch(p,{layup:true,u,sgn,anim:pick(LAYUPS)});return;
   }
+  if(p.dashShot){const ds=p.dashShot;p.dashShot=null;launch(p,{layup:false,u,sgn,anim:ds,keepAnim:true});return}
   let an='jumper';
   {
     const r=Math.random();
@@ -1468,7 +1536,7 @@ function launch(p,c){
   const kept=!!p.stepShot;p.stepShot=false;
   /* a shot off a step through gets its own release by where it is taken from: paint or early mid-range (within 200px of the hoop) is an underhand flick, deeper is the ball held high */
   if(kept&&!c.keepAnim){const nm=Math.abs(p.x-hoops[p.atk].x)>200?'stepHigh':'stepUnder';p.anim={n:nm,t:0,d:ANIMS[nm].d,slow:1}}
-  if(!c.keepAnim&&!kept){const nm=c.anim||'jumper';p.anim={n:nm,t:0,d:ANIMS[nm].d,slow:ANIMS[nm].slow||1};announce(p,nm)}
+  if(!c.keepAnim&&!kept){const nm=c.anim||'jumper';p.anim={n:nm,t:0,d:ANIMS[nm].d,slow:ANIMS[nm].slow||1};announce(p,nm,nm==='fadeaway'||nm==='pullup')}
   msg(label,p.x,p.y-120,col);sfx('tick');
 }
 /* The off-the-backboard dunk is solved before the ball is thrown. The body's jump path is fixed (it is a pure function of the dunk clock), and the ball's flight uses the
@@ -1610,7 +1678,7 @@ function burstPosterSparks(x,y){
 function startFall(o,by,kind){
   o.fall={t:0,land:0,al:0,kind:kind||null,bd:by.ad,rec:1.85};
   /* a standing poster has nothing to land from, so the fall starts on the floor */
-  if(kind==='stand')o.fall.land=.0001;
+  if(kind==='stand'||kind==='ankle')o.fall.land=.0001;
   o.face=-by.ad;o.vx=by.ad*25;o.meter=null;o.pend=null;o.anim=null;o.dash=0;o.bit=false;o.stun=.5;
   sfx('block');
 }
@@ -1621,6 +1689,18 @@ function fallPose(p){
   const mix=(a,b,k)=>a+(b-a)*k;
   /* feet at world offsets +-c from the hips' line: local = R(-lean) * (wx,0), so they stay on the floor at any lean */
   const planted=(f,lean,c)=>{const th=-f*lean,cs=Math.cos(th),sn_=Math.sin(th);return [-f*c*cs,c*sn_,f*c*cs,-c*sn_]};
+  /* an ankle breaker: the ankle rolls and the legs cross as he lurches (buckle), he drops to the floor with a hand down (collapse),
+     holds a beat on the floor, then pushes himself back up. One continuous curve, so nothing snaps. */
+  if(F.kind==='ankle'){
+    const t=F.t;
+    const a=sm(clamp(t/.22,0,1)),b=sm(clamp((t-.2)/.26,0,1)),up=sm(clamp((t-1.0)/.6,0,1));
+    const wob=Math.sin(t*30)*.07*a*(1-b);                       /* the buckling legs wobble */
+    const lean=(-(.18*a+.12*b)+wob)*(1-up);                      /* negative leans forward: a lurch, then folded over */
+    const a1=mix(mix(mix(-.45,1.3,a),-1.25,b),-.45,up);          /* arms fly up, then a hand braces on the floor */
+    const a2=mix(mix(mix(.35,.9,a),-1.3,b),-1.3,up);
+    const legs=[mix(mix(mix(5,12,a),14,b),5,up),-(5*a*(1-b))*(1-up)-(3*b*(1-up)),mix(mix(mix(-5,-3,a),-10,b),-5,up),-(2*b*(1-up))];
+    return{lean,a1,a2,legs,hip:(5*a+17*b)*(1-up),dx:(F.face0||p.face)*10*a*(1-up),dy:0};
+  }
   if(F.kind==='stand'||F.kind==='jump'){
     const t=F.t,bk=F.bd||1,T=F.kind==='jump'?.5:.42;
     const fall=clamp(t/T,0,1)**2;                 /* accelerates like a body under gravity */
@@ -1926,7 +2006,11 @@ function scoreShot(s){
   /* pickup scoring: twos are 1 point, threes are 2 */
   const gp=st.pickup?(s.pts===3?2:1):s.pts;
   s.scored=true;p.score+=gp;p.stat.fgm++;
-  if(!s.ft){p.ms=0;p.frost=0}
+  /* a full snowflake takes two made field goals in a row to clear; any miss restarts that count. A takeover still clears it at once */
+  if(!s.ft){
+    if((p.frost||0)>=FROST_LV&&!p.tkOn){p.frostMade=(p.frostMade||0)+1;if(p.frostMade>=2){p.ms=0;p.frost=0;p.frostMade=0}}
+    else{p.ms=0;p.frost=0;p.frostMade=0}
+  }
   if(!s.rimTouched&&!s.dunk&&!s.gt)swishPuff(h.x,RIMY+26);
   if(s.foul&&!s.ft&&!st.pickup)st.ftPending={p,n:1};
   if(s.ft&&st.ft)st.ft.left--;
