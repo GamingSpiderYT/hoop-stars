@@ -548,7 +548,7 @@ CH.forEach(c=>{
     const desc=ph.length?ph.slice(0,4).join(', ').replace(/^./,x=>x.toUpperCase()):'slight edge';
     c.tk=Object.assign({name:c.tk.name,desc},t);
   }
-  c.spd=Math.round(140+50*u('spd'));c.dcd=+(1.8-.8*u('spd')).toFixed(2);
+  c.spd=Math.round((140+50*u('spd')+14*Math.pow(1-u('spd'),1.5))*1.06);   /* the slower the player, the bigger the lift (about +6 for a 40 rating, +3 at 60, almost nothing for the fast ones) */c.dcd=+(1.8-.8*u('spd')).toFixed(2);
   c.stl=.55+.3*(.6*u('stl')+.4*u('pdef'));c.blkW=.15+.35*(.6*u('blk')+.4*u('idef'));
   c.sec=.7*u('sec');c.ftK=.6+.8*u('ft');c.strK=u('str');c.rebK=.9+.25*u('reb');
 });
@@ -697,13 +697,18 @@ function sfxDribble(v){
   try{const t=audioNow(),k=clamp(v,.15,1);pitchTone(t,170,80,.1,'sine',.22*k);noiseBurst(t,.02,'bandpass',900,600,1.2,.12*k)}catch(e){}
   finally{busNow=null}
 }
+/* the body of a player landing: a short low thump, heavier players and harder landings louder */
+function sfxLand(v){busNow='game';try{if(muted)return;const t=audioNow(),k=clamp(v,.1,1.3);pitchTone(t,120,58,.12,'sine',.2*k);noiseBurst(t,.03,'lowpass',500,200,.9,.1*k)}catch(e){}finally{busNow=null}}
+/* two bodies meeting */
+function sfxBump(v){busNow='game';try{if(muted)return;const t=audioNow(),k=clamp(v,.15,1);pitchTone(t,90,48,.14,'sine',.26*k);noiseBurst(t,.05,'bandpass',700,400,1,.14*k)}catch(e){}finally{busNow=null}}
 function sfxSwish(speed){busNow='game';try{return sfxSwishRaw(speed)}finally{busNow=null}}
 function sfxSwishRaw(speed){
   if(muted)return;
   try{
-    const t=audioNow(),k=clamp(speed/500,.2,1.2);
-    noiseBurst(t,.32,'bandpass',4200,6500,.9,.05*k);
-    noiseBurst(t+.05,.26,'bandpass',2600,1800,1.1,.04*k);
+    /* a faster ball makes a brighter, sharper swish; a soft drop is a lower, longer one */
+    const t=audioNow(),k=clamp(speed/500,.2,1.2),f=3200+1800*k;
+    noiseBurst(t,.22+.14*(1.2-k),'bandpass',f,f*1.5,.9,.05*k);
+    noiseBurst(t+.05,.26,'bandpass',f*.62,f*.43,1.1,.04*k);
   }catch(e){}
 }
 /* a sharp block: a hard thud with a crack on top */
@@ -841,10 +846,23 @@ function cheer(level,dur){
     src.connect(f1);f1.connect(f2);f2.connect(g);g.connect(out('crowd'));src.start(t);src.stop(t+dur+.05);
   }catch(e){}
 }
+/* the crowd's breath on a rim dance: kind 'gasp' is a quick rising intake; 'groan' is a long falling sigh; 'roar' is a big swell */
+function crowdVoice(kind,level){
+  if(muted||!crowd||!ac)return;
+  try{
+    const t=ac.currentTime,src=ac.createBufferSource();src.buffer=crowd.buf;src.playbackRate.value=.85+Math.random()*.2;
+    const f1=ac.createBiquadFilter();f1.type='bandpass';f1.Q.value=1.1;
+    const g=ac.createGain();let dur;
+    if(kind==='gasp'){dur=.5;f1.frequency.setValueAtTime(500,t);f1.frequency.linearRampToValueAtTime(1300,t+.3);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12*level,t+.25);g.gain.exponentialRampToValueAtTime(.001,t+dur)}
+    else if(kind==='groan'){dur=1.1;f1.frequency.setValueAtTime(760,t);f1.frequency.exponentialRampToValueAtTime(300,t+dur);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.13*level,t+.15);g.gain.exponentialRampToValueAtTime(.001,t+dur)}
+    else{dur=2.4;f1.frequency.setValueAtTime(700,t);f1.frequency.linearRampToValueAtTime(1200,t+.6);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.2*level,t+.4);g.gain.exponentialRampToValueAtTime(.001,t+dur)}
+    src.connect(f1);f1.connect(g);g.connect(out('crowd'));src.start(t);src.stop(t+dur+.05);
+  }catch(e){}
+}
 function crowdAudio(){
   if(!crowd||!ac)return;
   let lv=0;
-  if(st&&!st.paused){const e=Math.max(st.excite,.6*st.cheerLvl);lv=st.phase==='over'?.01:.015+.05*e}
+  if(st&&!st.paused){const e=Math.max(st.excite,.6*st.cheerLvl,st.pop?1.1:0);lv=st.phase==='over'?.01:.015+.05*e}
   try{crowd.gain.gain.setTargetAtTime(muted?0:lv,ac.currentTime,.35)}catch(e){}
 }
 function crowdUpdate(dt){
@@ -856,6 +874,8 @@ function crowdUpdate(dt){
   if(crunch)tg=.92;
   st.excite+=(tg-st.excite)*Math.min(1,dt*1.2);
   st.cheerLvl=Math.max(0,st.cheerLvl-dt*.35);
+  if(st.pop){st.pop.t+=dt;if(st.pop.t>=st.pop.d)st.pop=null}
+  if(st.pop&&Math.random()<dt*12)spawnFlash(2);
   /* camera flashes pop up in the stands during play */
   if(st.phase==='play'&&Math.random()<dt*(.5+st.excite*2))spawnFlash(1);
   for(let i=crowdFlashes.length-1;i>=0;i--){crowdFlashes[i].t+=dt;if(crowdFlashes[i].t>crowdFlashes[i].life)crowdFlashes.splice(i,1)}
@@ -940,6 +960,8 @@ function emitFlame(p){
 
 /* ---------- move animations ---------- */
 const sm=s=>s*s*(3-2*s),sn=Math.sin,PI=Math.PI;
+/* layup timing: pre runs 0..1 up to the release, post runs 0..1 after it (the follow-through) */
+const lpre=(s,s0)=>Math.min(1,s/s0),lpost=(s,s0)=>s>s0?(s-s0)/(1-s0):0;
 const pick=list=>{let t=0;for(const x of list)t+=x[1];let r=Math.random()*t;for(const x of list){r-=x[1];if(r<=0)return x[0]}return list[0][0]};
 /* Poses: a1/a2 are arm angles (0 forward, PI/2 up, PI back), legs are foot spots [x1,y1,x2,y2] (x forward),
    lean tips the body backward, sx squashes/flips it for spins, dx/dy shift it. rel = seconds before the ball is let go. */
@@ -950,10 +972,21 @@ const ANIMS={
   dribble:{d:1,pose:s=>({a1:-.45,a2:.5,lean:-.05})},
   fake:{d:.34,pose:s=>{const k=sn(PI*s);return{a1:-.5+1.9*k,a2:.2,dy:-5*k}}},
   spin:{d:.32,pose:s=>({sx:Math.cos(2*PI*s)})},
-  crossover:{d:.35,pose:s=>({a1:-.9+.35*sn(4*PI*s),dy:3*sn(PI*s),lean:-.12*sn(PI*s)})},
-  hesi:{d:.4,pose:s=>({dy:s<.5?5*sn(2*PI*s):0,lean:.1*sn(2*PI*s)})},
-  bbdash:{d:.4,pose:s=>({a1:3.3-.8*sn(PI*s),lean:-.2*sn(PI*s)})},
-  stepback:{d:.45,pose:s=>({lean:.28*sn(PI*s)})},
+  /* the hesitation: upright, the ball lifts and hangs a beat, the lead foot plants, then it drops back to the dribble */
+  hesi:{d:.45,pose:s=>{
+    /* the hesitation: the ball rises and hangs, the lead knee comes up and freezes (the fake), then the foot plants and he drives off */
+    if(s<.5){const u=s/.5,r=sn(PI*Math.min(1,u*1.15));return{a1:-1.1+.8*sm(u),a2:.35,lean:.1*r,legs:[6+6*r,-13*r,-7,0]}}
+    const q=(s-.5)/.5,k=sn(PI*q);return{a1:-.3-.95*sm(q),a2:.3,lean:-.1*k,legs:[6+12*k,-2*k,-7-6*k,0]}}},
+  /* moves picked by the situation (see crossFor). A crossover flips the player's facing, so the ball starts behind him (it was in front of the old
+     direction) and the animation carries it low across the body to the new front; a1 is the ball arm's angle: 0 forward, -1.57 straight down, -3.14 behind.
+     btl: between the legs (deep dip, wide legs, the ball passes right through the stance). bbk: behind the back at full speed (the ball is wrapped around
+     behind him, then comes through to the front). spinmove: a spin with the ball tucked in. stumble is the defender's own small misstep. */
+  crossover:{d:.35,pose:s=>{const k=sn(PI*s);return{a1:-2.45+1.85*sm(s),a2:.35,lean:-.07*k,legs:[8+9*k,0,-7-7*k,0]}}},
+  btl:{d:.4,pose:s=>{const k=sn(PI*s);return{a1:-2.7+2.15*sm(s),a2:.4,lean:-.06*k,legs:[13+7*k,-3*k,-11-5*k,0]}}},
+  bbk:{d:.42,pose:s=>{const k=sn(PI*s),h=s<.4?-2.7-.65*sm(s/.4):-3.35+2.75*sm((s-.4)/.6);return{a1:h,a2:.4,lean:-.07*k,legs:[9+9*k,0,-7-9*k,0]}}},
+  spinmove:{d:.34,pose:s=>{const c=Math.cos(2*PI*s),k=sn(PI*s);return{sx:c*.75+(c>=0?.25:-.25),a1:-1.25,a2:.4,dy:-3*k,legs:[8-5*k,-4*k,-8+5*k,-4*k]}}},   /* the turn never goes fully edge-on, so he doesn't vanish; a small hop with the feet gathered */
+  /* a small misstep: the body rocks back a little, the front foot catches and slides, the arms come up for balance */
+  stumble:{d:.34,pose:s=>{const k=sn(PI*s),w=sn(2*PI*s);return{lean:.22*k,a1:.35+.5*k,a2:.2+.6*k+.2*w,hip:2*k,legs:[5+6*k,-6*k,-9,0]}}},
   /* the step through: the ball stays low at the hip, the body leans into the rise, the lead foot reaches forward and the trailing leg tucks */
   /* the step through: phase 1 (the step) the lead foot reaches out, the trailing leg swings through with the ball held low and carried across the body;
      phase 2 (the hop, from s=.18) the body rises, tucks, and the ball comes up to the release */
@@ -969,17 +1002,41 @@ const ANIMS={
   crossback:{d:.5,pose:s=>({lean:.25*sn(PI*s),a1:-.9+.5*sn(3*PI*s)})},
   harden:{d:.55,pose:s=>{const k=sn(PI*s);return{lean:.4*k,dy:3*k,legs:[20,0,-18,0],a2:.4}}},
   kyrie:{d:.6,pose:s=>({dx:sn(s*PI*8)*6*(1-s),lean:.2*sn(PI*s)+.1*sn(s*PI*8),a1:-.8})},
-  layup:{d:.45,pose:s=>({a1:.9+.8*sm(s),a2:.3,legs:[10,-20,-4,0],lean:-.05})},
-  fingerroll:{d:.5,pose:s=>({a1:1.25+.4*sn(PI*s)+.2*s,a2:.3,legs:[12,-18,-4,0]})},
-  scoop:{d:.45,pose:s=>({a1:-.5+1.9*sm(s),a2:.1,legs:[16,-8,-10,0],lean:.08*sn(PI*s)})},
-  floater:{d:.5,pose:s=>({a1:1.45,a2:.6,legs:[-3,-6,-14,-14],lean:.14})},
-  /* slow:.5 is visual only: the euro step plays at half speed on screen, the release timing is the same */
-  eurostep:{d:.5,slow:.5,pose:s=>{const w=sn(PI*Math.min(1,s*1.4));return{a1:s<.6?-.5:1.2+.3*s,a2:.2,legs:[16*w+2,-3*w,-16*w-2,-3*w],lean:-.1*w}}},
-  reverse:{d:.55,pose:s=>({sx:1-2*sm(clamp(s*1.6,0,1)),a1:1.6,a2:.6,legs:[8,-16,-6,0]})},
-  teardrop:{d:.5,pose:s=>({a1:2-.7*sm(s),a2:.2+.3*s,legs:[12,-16,-4,0],lean:-.04})},
-  upunder:{d:.6,rel:.36,pose:s=>({a1:s<.35?1.7:s<.6?1.7-2.2*sm((s-.35)/.25):-.5+1.9*sm((s-.6)/.4),a2:.3,legs:[8,-14,-8,-8],lean:.18*sn(PI*clamp((s-.3)/.4,0,1))})},
-  doubleclutch:{d:.62,rel:.3,pose:s=>({a1:1.7-.8*Math.abs(sn(PI*s*3)),a2:.5,legs:[8,-14,-8,-8]})},
-  behindback:{d:.5,pose:s=>({a1:3-1.6*sm(s),a2:.9,lean:.12*sn(PI*s),legs:[10,-14,-4,0]})},
+  layup:{d:.5,rel:.2,pose:s=>{const s0=.4,a=lpre(s,s0),b=lpost(s,s0),e=sm(a);   /* gather at the chest, rise on the lead knee, shield with the off hand, flick off the fingertips */
+    return{a1:.15+1.45*e+.3*sn(PI*Math.min(1,b*1.5)),a2:.95-.3*e-.4*b,lean:-.08*e+.1*b,legs:[8+8*e,-22*sm(Math.min(1,a*1.4))*(1-.3*b),-4-6*e,0]}}},
+  fingerroll:{d:.52,rel:.22,pose:s=>{const s0=.42,a=lpre(s,s0),b=lpost(s,s0),e=sm(a);   /* long and stretched: the arm reaches out, the ball rolls off the fingertips and the body glides forward */
+    return{a1:.3+.75*e+.4*sm(b),a2:-.3-.3*e+.5*b,lean:-.16*e+.1*b,legs:[16+6*e,-9*e,-10-4*e,-12*e]}}},
+  scoop:{d:.52,rel:.26,pose:s=>{const s0=.5,a=lpre(s,s0),b=lpost(s,s0),e=sm(a);   /* the ball swings low under the body, then scoops up underhand; the body sits back to get under it */
+    return{a1:-.95+1.9*e+.3*b,a2:.55-.3*b,lean:.12*sn(PI*a)+.05*b,legs:[18-4*e,-9-6*e,-12,-5*e]}}},
+  floater:{d:.52,rel:.2,pose:s=>{const s0=.38,a=lpre(s,s0),b=lpost(s,s0),e=sm(a);   /* the ball is held high and back, a soft push forward off the fingertips, the legs scissor apart */
+    return{a1:2.15-.5*sm(b)-.1*e,a2:.75+.3*sm(a)-.5*b,lean:.14+.06*b,legs:[-3-3*b,-8,-14,-14+4*b]}}},
+  /* a one-arm hook layup: sideways to the defender, the off arm braces, the shooting arm sweeps from out low to straight overhead */
+  hook:{d:.52,rel:.22,pose:s=>{const s0=.42,a=lpre(s,s0),b=lpost(s,s0),e=sm(a);return{sx:.78,a1:-.2+2.0*e-.25*sm(b),a2:.15,lean:.1*e,legs:[14,-16,-8,-4]}}},
+  /* a two-handed lay-in: both hands carry the ball up and in, the body is square and balanced */
+  layin:{d:.5,rel:.2,pose:s=>{const s0=.4,a=lpre(s,s0),b=lpost(s,s0),e=sm(a);return{a1:.2+1.35*e+.2*sn(PI*Math.min(1,b*1.5)),a2:.2+1.3*e-.3*b,lean:-.05*e+.06*b,legs:[6+6*e,-20*sm(Math.min(1,a*1.3)),-5-4*e,-2*e]}}},
+  /* a spin layup: a full turn on the way up, the ball tucked away from the defender, then laid in on the way out of it */
+  spinlay:{d:.62,rel:.34,pose:s=>{const s0=.55,a=lpre(s,s0),b=lpost(s,s0);const c=Math.cos(2*PI*Math.min(1,a*1.2));return{sx:c*.75+(c>=0?.25:-.25),a1:a<.9?.7+.4*a:1.1+.55*sm(Math.min(1,(a-.9)*10))+.2*b,a2:.6,legs:[8,-16,-8,-4],lean:-.03}}},
+  /* a hanging scoop: he floats with both knees tucked and the ball low and wide, then flips it up softly over the reach of the defender */
+  hangscoop:{d:.62,rel:.34,pose:s=>{const s0=.55,a=lpre(s,s0),b=lpost(s,s0),e=sm(a);return{a1:-.75+.5*sm(Math.min(1,a*1.6))+1.4*sm(Math.max(0,a-.55)/.45)+.25*b,a2:.8,lean:.2*sn(PI*a)+.04,legs:[10,-24*sm(Math.min(1,a*2))*(1-.4*b),-6,-20*sm(Math.min(1,a*2))*(1-.5*b)]}}},
+  /* a windmill layup: the arm swings the ball all the way round before the release up top */
+  windmilllay:{d:.62,rel:.34,pose:s=>{const s0=.55,a=lpre(s,s0),b=lpost(s,s0);return{a1:1.2-2*PI*sm(a)+.3*sn(PI*Math.min(1,b*1.5)),a2:.4+.5*sn(PI*a),legs:[10,-18,-6,-6],lean:-.06*sn(PI*a)}}},
+  eurostep:{d:.5,rel:.22,pose:s=>{
+    /* the euro step: a long first step out with the ball low, the ball swings across the body as the second step goes the other way (the legs swap), then he gathers and rises into the finish */
+    if(s<.12){const u=sm(s/.12);return{a1:-.45-.45*u,a2:.3,lean:.08*u,legs:[4+20*u,-4*sn(PI*u),-8,0]}}
+    if(s<.28){const u=sm((s-.12)/.16);return{a1:-.9-1.05*u,a2:.3,lean:.08-.2*u,legs:[24-28*u,-8*sn(PI*u),-8+30*u,-3*sn(PI*u)]}}
+    const u=Math.min(1,(s-.28)/.2),e=sm(u);return{a1:-1.95+3.5*e,a2:.4+.5*e,lean:-.12+.17*e,legs:[-4+14*e,-14*e,22-24*e,-6*e]}}},
+  reverse:{d:.58,rel:.26,pose:s=>{const s0=.45,a=lpre(s,s0),b=lpost(s,s0),e=sm(a);   /* he goes under the hoop and flips around it: the body turns through edge-on, the ball is kept away from the defender, then laid up from the far side */
+    return{sx:1-2*sm(clamp(a*1.15,0,1)),a1:.5+1.05*e+.3*sn(PI*Math.min(1,b*1.5)),a2:.9-.4*e,lean:-.04*sn(PI*a),legs:[8+4*e,-16*e,-6,-4*e]}}},
+  teardrop:{d:.52,rel:.2,pose:s=>{const s0=.38,a=lpre(s,s0),b=lpost(s,s0),e=sm(a);   /* off one foot with the knee driven high, the off arm flared for balance, a quick high loop up and over */
+    return{a1:.5+1.7*e-.7*sm(b),a2:.2-.9*e+.3*b,lean:.16*e,legs:[12+4*e,-24*e*(1-.3*b),-4,-4*e]}}},
+  upunder:{d:.62,rel:.38,pose:s=>{const s0=.61,a=lpre(s,s0),b=lpost(s,s0);   /* up: the ball goes high to freeze the defender, then under: it drops low as he flies by and goes up again from the other side */
+    const h=a<.5?1.0+.8*sm(a/.5):1.8-2.5*sm((a-.5)/.5)*(a<1?1:0);const r=a<1?h:(-.7+2.3*sm(Math.min(1,b*1.4)));
+    return{a1:r,a2:.45,legs:[8,-14,-8,-8],lean:.18*sn(PI*clamp((s-.3)/.4,0,1))}}},
+  doubleclutch:{d:.62,rel:.34,pose:s=>{const s0=.55,a=lpre(s,s0),b=lpost(s,s0);   /* he hangs in the air and brings the ball down and back up twice before the release */
+    return{a1:1.75-.85*Math.abs(sn(PI*a*2)),a2:.6-.2*a,legs:[8+4*sn(PI*a),-14-4*sn(PI*a),-8,-8],lean:.06+.06*sn(PI*a*2)+.04*b}}},
+  behindback:{d:.54,rel:.3,pose:s=>{const s0=.55,a=lpre(s,s0),b=lpost(s,s0);   /* the ball goes around behind the back, the arm whips back through and up */
+    const r=a<.5?.5-3.6*sm(a/.5):-3.1+4.7*sm((a-.5)/.5);
+    return{a1:r+.3*b,a2:.7,lean:.14*sn(PI*a),legs:[10,-14,-4,-3*sn(PI*a)]}}},
   jumper:{d:.4,pose:s=>({a1:1.35,a2:.9})},
   fadeaway:{d:.45,pose:s=>({lean:.3+.1*s,a1:1.4,a2:.5,legs:[10,-12,-12,-10]})},
   /* the pull-up: the body drives forward into the jump, the ball comes up from the hip and is pushed into the release */
@@ -999,7 +1056,9 @@ const ANIMS={
   posterair:{d:1.3,pose:s=>{const k=sm(clamp(s*1.4,0,1));return{lean:3*k,dx:-14*k,a1:2.8,a2:2.4,legs:[10,-22,-8,-16]}}},
   posterized:{d:1.3,pose:s=>{const k=sm(clamp(s*2,0,1));return{lean:1.45*k,dx:-8*k,a1:2.6,a2:2.2,legs:[10,-22,-8,-16],dy:-4*sn(PI*clamp(s*2,0,1))}}}
 };
+const BBW=.34;   /* off-the-backboard dunk: the first third of it is spent on the floor, tossing the ball at the glass; then he jumps to meet it on its way down */
 const DUNKS={
+  onehand:{dur:.36,pose:s=>({a1:2.3-2.7*sm(s),a2:-.5+.3*sn(PI*s),legs:[8,-12,-6,-14],lean:.12*sn(PI*s)})},   /* the weak finish: one hand lays it down, the other arm trails, the body is off line */
   tomahawk:{dur:.34,pose:s=>{const e=sm(s);return{a1:2.9-3.3*e,a2:2.5-2.4*e,legs:[12,-16,-10,-12],lean:-.2*sn(PI*s)}}},
   twohand:{dur:.34,pose:s=>{const a=2.4-2.8*sm(s);return{a1:a,a2:a,legs:[12,-16,-10,-14],lean:-.14*sn(PI*s)}}},
   windmill:{dur:.42,pose:s=>({a1:1.7-6.28*sm(s),a2:.9-.4*sn(PI*s),legs:[16,-12,-14,-12],lean:-.15*sn(PI*s)})},
@@ -1009,12 +1068,14 @@ const DUNKS={
   dunk180:{dur:.48,pose:s=>({sx:Math.cos(PI*s),a1:2.6-3.2*sm(s),a2:1.8-1.4*sm(s),legs:[10,-14,-8,-12],lean:-.1*sn(PI*s)})},
   jordan:{dur:.58,pose:s=>({a1:s<.7?-.3+3.3*(s/.7):3-3.6*((s-.7)/.3),a2:.3,legs:[24,-10,-22,-16],lean:-.1*sn(PI*s)})},
   threesixty:{dur:.5,pose:s=>({sx:Math.cos(2*PI*s),a1:2.8-3.4*sm(s),a2:2,legs:[8,-14,-8,-10]})},
-  backboard:{dur:1.15,pose:(s,slam)=>{
-    if(slam==='windmill'&&s>=.55){const k=sm(clamp((s-.55)/.45,0,1));return{a1:2.4-6.28*k,a2:.9-.4*sn(PI*k),legs:[16,-12,-14,-12],lean:-.12*sn(PI*s)}}
-    return{a1:s<.5?.6+1.9*sm(s/.5):2.5-3.1*sm((s-.5)/.5),a2:s<.5?1.2:.4,legs:[16,-14,-12,-14],lean:-.12*sn(PI*s)}}}
+  backboard:{dur:.77,pose:(s,slam)=>{
+    if(s<BBW){const k=sm(s/BBW),r=Math.sin(s*19*6.28/1);return{a1:.4+2.2*k,a2:.3,legs:[12+6*r,-14,-10-6*r,-6],lean:-.2+.15*k,dy:-1.5*Math.abs(r)}}   /* running at the rim: the arm swings up and lobs the ball at the glass without breaking stride */
+    const k=(s-BBW)/(1-BBW);
+    if(slam==='windmill'&&k>=.55){const m=sm(clamp((k-.55)/.45,0,1));return{a1:2.4-6.28*m,a2:.9-.4*sn(PI*m),legs:[16,-12,-14,-12],lean:-.12*sn(PI*k)}}
+    return{a1:k<.5?.6+1.9*sm(k/.5):2.5-3.1*sm((k-.5)/.5),a2:k<.5?1.2:.4,legs:[16,-14,-12,-14],lean:-.12*sn(PI*k)}}}
 };
 const NAMES={layup:'LAYUP',fingerroll:'FINGER ROLL',scoop:'SCOOP',floater:'FLOATER',eurostep:'EURO STEP',reverse:'REVERSE',teardrop:'TEARDROP',
-  upunder:'UP & UNDER',doubleclutch:'DOUBLE CLUTCH',behindback:'BEHIND THE BACK',
+  upunder:'UP & UNDER',hook:'HOOK LAYUP',layin:'LAY-IN',spinlay:'SPIN LAYUP',hangscoop:'HANG SCOOP',windmilllay:'WINDMILL LAYUP',doubleclutch:'DOUBLE CLUTCH',behindback:'BEHIND THE BACK',
   stepback:'STEPBACK',hopback:'HOP BACK',crossback:'CROSS STEPBACK',harden:'HARDEN STEPBACK',kyrie:'KYRIE SHAKE',
   spin:'SPIN MOVE',crossover:'CROSSOVER',hesi:'HESITATION',bbdash:'BEHIND THE BACK',
   jumper:'JUMPER',fadeaway:'FADEAWAY',pullup:'PULL-UP',onelegfade:'ONE-LEG FADE',turnaround:'TURNAROUND',
@@ -1023,16 +1084,19 @@ const NAMES={layup:'LAYUP',fingerroll:'FINGER ROLL',scoop:'SCOOP',floater:'FLOAT
   dametime:'DAME TIME',shrug:'THE SHRUG',chestpound:'CHEST POUND',wag:'NOT IN MY HOUSE',hush:'HUSH',bow:'BOW & ARROW',poster:'POSTER!',posterblock:'POSTERIZED OVER THE BLOCK',snatchblock:'SNATCH BLOCK'};
 /* the shot animations: while one plays, the player faces the rim */
 const SHOT_ANIMS=new Set(['jumper','fadeaway','pullup','onelegfade','stepUnder','stepHigh']);
-const RARE=new Set(['upunder','doubleclutch','behindback','harden','kyrie','bbdash','onelegfade','betweenlegs','threesixty','jordan','backboard','backscratch','dunk180','nightnight','dametime','shrug','bow','hush','poster','posterblock','snatchblock']);
+const RARE=new Set(['windmilllay','spinlay','upunder','doubleclutch','behindback','harden','kyrie','bbdash','onelegfade','betweenlegs','threesixty','jordan','backboard','backscratch','dunk180','nightnight','dametime','shrug','bow','hush','poster','posterblock','snatchblock']);
 const BANNER=new Set();
-const LAYUPS=[['layup',1],['fingerroll',1],['scoop',1],['floater',1],['teardrop',1],['eurostep',1],['reverse',1],['upunder',1],['doubleclutch',1],['behindback',1]];
+const LAYUPS=[['hook',1],['layin',1],['spinlay',1],['hangscoop',1],['windmilllay',1],['layup',1],['fingerroll',1],['scoop',1],['floater',1],['teardrop',1],['eurostep',1],['reverse',1],['upunder',1],['doubleclutch',1],['behindback',1]];
 const STEPBACKS=[['stepback',50],['hopback',22],['crossback',18],['harden',6],['kyrie',4]];
 const DASHMOVES=[['spin',35],['crossover',35],['hesi',24],['bbdash',6]];
 const CLOSE_DUNKS=[['tomahawk',1],['twohand',1],['windmill',1],['reverse',1],['betweenlegs',1],['backscratch',1],['dunk180',1]];
 /* the off-the-backboard dunk is weighted up (3 times the others) */
 const LONG_DUNKS=[['jordan',1],['threesixty',1],['backboard',3]];
 /* a long dunk can only be rolled from about 106 to 227px out (the near limit keeps the old 100-to-214 proportion) */
-const LONG_DUNK_MAX=227,LONG_DUNK_MIN=Math.round(LONG_DUNK_MAX*100/214);   /* near limit keeps the old 100px-to-214px proportion */
+const LONG_DUNK_MAX=245,LONG_DUNK_MIN=70,JORDAN_MIN=190;   /* the free-throw-line dunk only from the free-throw-line area */
+const BACKBOARD_MIN=130;   /* the off-the-backboard dunk needs more room than the 360 */
+const longPick=d=>pick(LONG_DUNKS.filter(q=>(q[0]!=='jordan'||d>=JORDAN_MIN)&&(q[0]!=='backboard'||d>=BACKBOARD_MIN)));
+   /* from deep in the paint out to a little past the free-throw line (225px) */
 /* the long-dunk roll is made when the player takes off, not at release. If it hits, the windup plays while the meter runs,
    and the release timing decides at the end whether the dunk goes in or rims out (see releaseShot and stepDunk). */
 function rollLong(p){
@@ -1040,7 +1104,7 @@ function rollLong(p){
   p.longRoll=false;
   if(!p.has||dist>LONG_DUNK_MAX||dist<LONG_DUNK_MIN||!(p.stepShot||p.vx*p.ad>90))return;
   if(Math.random()<.05*(p.ch.dunk||1)*T(p,'dunk',1))
-    startDunk(p,h,pick(LONG_DUNKS),true,false);       /* the dunk starts from the floor at takeoff, so the jump is continuous */
+    startDunk(p,h,longPick(dist),true,false);       /* the dunk starts from the floor at takeoff, so the jump is continuous */
 }
 function getPose(p){
   if(p.fall)return fallPose(p);
@@ -1051,9 +1115,27 @@ function getPose(p){
   if(p.anim){const sp=ANIMS[p.anim.n];if(sp)return sp.pose(Math.min(1,p.anim.t/p.anim.d))}
   /* airborne: the arm goes up with the jump. A shooter with the ball raises it to shoot, a defender reaches up to contest */
   if(p.y<FLOOR-3&&p.dash<=0){
-    if(p.has&&p.meter)return{a1:1.35,a2:.9};
+    if(p.has&&p.meter){
+      /* the form follows the situation: a clean look is smooth and tucked, a closed-out shot leans back and kicks its legs, a knocked shooter is off balance, a runner leans in */
+      const cp=p.meter.cp||0,fade=clamp((cp-.2)/.6,0,1),run=p.vx*p.face,hit=p.airHit||0;
+      const o={a1:1.35+.1*fade,a2:.9-.25*fade};
+      if(cp<.12&&hit<.1)o.legs=[2,-7,-2,-7];
+      else if(fade>.4||hit>.2)o.legs=[7+4*hit,-12,-3,-8+3*hit];
+      if(hit>.15)o.dx=Math.sin(performance.now()/45)*1.5*hit;
+      return o;
+    }
     if(p.has)return{a1:1.1,a2:1.3};
     return{a1:1.25,a2:.9};
+  }
+  /* a free throw: after the first ball is stopped he stops dribbling and holds the ball up, set to shoot */
+  if(st&&st.ft&&p===st.ft.p&&p.ftg&&p.ftg.stage===2&&p.has&&p.y>=FLOOR-3)return{a1:1.0,a2:.8,lean:.03,legs:[4,0,-4,0]};
+  /* just landed: the knees take the weight, and it eases back up */
+  if(p.land>.01&&p.y>=FLOOR-3){
+    const k=clamp(p.land/(p.landMax||.18),0,1),kd=p.landKind||'soft';
+    if(kd==='hard')return{dy:5.5*k,hip:6*k,a1:.25,a2:-.15,legs:[7+10*k,-6*k,-8-10*k,-6*k]};   /* a heavy drop: deep knees, arms out for balance */
+    if(kd==='one')return{dy:3*k,hip:3*k,a1:.55,a2:.15,legs:[2,-9*k,-9-8*k,-4*k]};   /* came down on one foot, the other trailing */
+    if(kd==='stumble')return{dy:2*k,hip:2.5*k,dx:Math.sin(performance.now()/55)*2.5*k,a1:.9,a2:.7,legs:[10+6*k,-3,-9-6*k,-5*k]};   /* off balance: leaning, arms flailing, feet scrambling */
+    return{dy:2*k,hip:2.2*k,legs:[4+6*k,-3*k,-5-6*k,-3*k]};
   }
   if(p.dash>0){
     /* running stride: forward dash leans in with the ball dribbled out front, backward dash leans back and gives ground */
@@ -1074,31 +1156,45 @@ function announce(p,name,force){
 function celebrate(p,nm){p.anim={n:nm,t:0,d:ANIMS[nm].d};announce(p,nm,true)}
 
 /* ---------- takeover ---------- */
-const TK_DUR=16;
-const TKV={two:.1,three:.16,green:.06,ftMade:.06,ftMiss:-.06,dunk:.12,poster:.08,blk:.16,stl:.14,miss:-.05,air:-.09,open:-.1,travel:-.05,
+const TK_DUR=17;
+/* made-jump-shot streak: +10% per jump shot made in a row (up to +50%), applied only to the gain for the make itself (not the green release or an
+   and-one). Layups and dunks are left out: they neither count toward the streak nor end it, and get no bonus. A missed jump shot ends it. */
+const STREAK_STEP=.07,STREAK_MAX=5;
+const STREAK_FLAME_AT=3;   /* the takeover bar catches fire after this many jump shots in a row */
+const jumpShot=s=>!!s&&!s.ft&&!s.layup&&!s.dunk&&!s.natural;
+const TKV={two:.1,three:.12,green:.04,ftMade:.06,ftMiss:-.06,dunk:.1,poster:.14,blk:.16,stl:.16,miss:-.08,air:-.04,open:-.06,to:-.12,oreb:.02,dreb:.01,and1:.05,
   /* the player who fouls loses a little, like a bad contest. Free throws the fouled player takes don't affect him. */
-  foul:-.05,
+  foul:-.1,
   /* an ankle breaker: the defender is fooled by a dash or a crossover and goes down */
-  ankle:.1};
+  ankle:.14};
 /* a trait that only applies while this player is in takeover */
 function T(p,k,d){return p.tkOn&&p.ch.tk&&p.ch.tk[k]!==undefined?p.ch.tk[k]:d}
-function tkGain(p,ev){
+function tkGain(p,ev,streak){
   if(p.tkOn||!st)return;
-  let v=TKV[ev];if(v>0)v*=.87*((p.ch.tkm&&p.ch.tkm[ev])||1);  /* positive gains are 13% slower, so a takeover is earned, not handed out */
+  /* gains are the TKV amounts, scaled by the player's own takeover multiplier, and by the jump-shot streak when the caller asks for it (only the make gain does) */
+  let v=TKV[ev];if(v>0)v*=((p.ch.tkm&&p.ch.tkm[ev])||1)*(streak?1+STREAK_STEP*Math.min(p.streak||0,STREAK_MAX):1);
   const was=p.to;p.to=clamp(p.to+v,0,1);
   if(p.to>=1&&was<1)msg('TAKEOVER READY',p.x,p.y-130,p.ch.col);
 }
 function startTakeover(p){
   /* activation: a short camera shake, a faint flash around the screen edge in the jersey color, and a ring off the floor */
-  p.tkOn=true;p.ms=0;p.frost=0;st.shake=Math.max(st.shake,.15);
+  p.tkOn=true;p.ms=0;p.frost=0;p.streak=0;   /* using takeover resets the jump-shot streak */st.shake=Math.max(st.shake,.15);
   st.edge={col:jcol(kitOf(p).jersey),t:.4,dur:.4};
   emit({kind:'ring',x:p.x,y:FLOOR+5,size:10,grow:200,life:.45,col:jcol(kitOf(p).jersey),lw:3,add:true});
   msg(p.ch.tk.name,p.x,p.y-130,p.ch.col);cheer(.5,1.2);sfx('score');
 }
+/* a miss costs the miss amount; an airball adds the airball amount on top (and a block does the same, see blockShot) */
+function missPenalty(s){if(s.foul&&!s.ft)return;   /* a fouled shot that misses doesn't count as a miss */
+  tkGain(s.by,s.ft?'ftMiss':'miss');if(s.air)tkGain(s.by,'air')}
 function shotMiss(s){
   if(!s||s.scored||s.mdone||s.dunk)return;
-  s.mdone=true;st.missBy=s.by;if(!s.clankDone)tkGain(s.by,s.ft?'ftMiss':s.air?'air':'miss');
-  if(!s.ft)frostMiss(s.by);
+  s.mdone=true;st.missBy=s.by;if(!s.clankDone)missPenalty(s);
+  if((s.nRim||0)>=1&&s.inCyl&&!s.ft&&s.tier!=='red'){crowdVoice('groan',s.nRim>=2?.8:.45);st.cheerLvl=Math.min(st.cheerLvl,.1)}   /* it was on the rim and came out: a groan */
+  if(!s.ft){
+    /* a fouled miss isn't a miss: no takeover loss, no streak or frost change, and it comes back off the shooter's field goal attempts */
+    if(s.foul)s.by.stat.fga--;
+    else{frostMiss(s.by);if(jumpShot(s))s.by.streak=0}   /* a missed jump shot ends the streak; layups, dunks and free throws don't */
+  }
   if(s.foul&&!s.ft){if(st.pickup)st.redo=s.by;else st.ftPending={p:s.by,n:s.pts===3?3:2};st.phase='goal';st.pt=1.2}
   if(s.ft&&st.ft){st.ft.left--;if(st.ft.left>0){st.phase='goal';st.pt=1}else{
     /* the last free throw stays live, but the ball is knocked toward the other player and the shooter is kept off it for a moment, so a rebound is rare */
@@ -1106,6 +1202,9 @@ function shotMiss(s){
     bl.noPick={p:sh,t:1.6};bl.vx=(o.x>=sh.x?1:-1)*200;bl.vy=-150;
   }}
 }
+/* Body mass from the player's size and strength (about 0.75 for a small guard, 1.0 average, 1.3 for a big): it sets how hard it is to get moving, stop and turn,
+   and who wins when two bodies meet. Top speed still comes only from the speed rating. */
+function massOf(ch){return clamp(Math.pow(ch.sc||1,2.4)*(.9+.2*(ch.strK==null?.5:ch.strK)),.7,1.5)}
 function newPlayer(idx,ch){
   return {idx,atk:idx===0?1:0,ad:idx===0?1:-1,ch,x:0,y:FLOOR,vx:0,vy:0,face:idx===0?1:-1,
     has:false,meter:null,dash:0,dashCd:0,dashDir:1,stun:0,to:0,tkOn:false,score:0,jp:false,run:0,flash:0,
@@ -1126,7 +1225,8 @@ function contestOf(p,o){
   let c=fd*dirF*vf;
   /* the defender's rating: perimeter defense against jump shots, interior defense in the paint */
   {const dr=o.ch.R;if(dr){const sd=Math.abs(p.x-hoops[p.atk].x);c*=.82+.36*(sd>230?dr.pdef:dr.idef)/99}}
-  if(o.stun>0)c*=.4;
+  /* a faked-out defender (stunned) or one with broken ankles gives only a weak contest */
+  if(o.stun>0||(o.fall&&o.fall.kind==='ankle'))c*=.4;
   /* a stepback gets you open (less coverage) but your momentum costs you accuracy */
   if(p.step>0)c*=.6;
   c*=T(p,'cont',1);
@@ -1171,10 +1271,22 @@ function shotWin(p,o){
   const dist=Math.abs(p.x-hoops[p.atk].x);
   const dm=1+((p.ch.deep||1)*T(p,'deep',1)-1)*clamp((dist-200)/250,0,1);
   const f=clamp(1.15-dist/520,.12,1)*dm*(dist>110&&dist<330?T(p,'mid',1)*(layupNow(p)?1:(p.ch.midK||1)):1);
+  /* the three-point step: past the line the windows are 10% smaller, and keep shrinking another 5% per 40px beyond it (down to 70% of that) */
+  const tp=1;   /* no extra step at the three-point line: only the regular distance penalty applies */
   const cp=contestOf(p,o),cm=1-cp;
   const mom=layupNow(p)?1:momentumOf(p);
   const ice=p.tkOn?1:1-FROST_MAX*(p.frost||0)/FROST_LV;
-  return {w:.22*p.ch.zone*f,mom,ice,cm,cp,dist,dm};
+  return {w:.22*p.ch.zone*f*tp,mom,ice,cm,cp,dist,dm,tp};
+}
+/* a dunk attempt: in the air close to the rim. Its meter is a layup's with a smaller multiplier (0.6 against a jumper's, where a layup is 1.2), and the dunk rating
+   widens or narrows it: 0.75x at the lowest rating up to 1.25x at the highest */
+const DUNK_WM=.6;
+function dunkNow(p){return p.y<FLOOR-10&&Math.abs(p.x-hoops[p.atk].x)<100}
+function dunkTiers(p,o){
+  const t=tiers(p,o,true,DUNK_WM),dk=.75+.5*clamp((((p.ch.dunk||1)*T(p,'dunk',1))-1)/.3,0,1);
+  /* green keeps its size; the yellow and orange bands beyond it are narrowed so a dunk is not forgiving of a mistimed release */
+  const g0=t.g*dk,y=g0+(t.y-t.g)*dk*.5,g=g0*1.08,oo=y+(t.o-t.y)*dk*.72;   /* the yellow edge stays put; green is 8% bigger and the orange band 20% wider */
+  return Object.assign({},t,{g,y,o:oo});
 }
 function layupNow(p){
   const dist=Math.abs(p.x-hoops[p.atk].x);
@@ -1190,7 +1302,7 @@ const GREEN_K=[[0,1],[.15,1],[.16,.85],[.39,.67],[.40,.55],[.69,.28],[.70,.25],[
 const MINPX_K=[[0,3],[.7,3],[.84,2],[.85,1.2],[1,.8]];
 const MISS_K=[[0,1],[.15,1],[.275,1.45],[.545,2.4],[.77,3.3],[.925,4.25],[1,4.25]];
 const LIFT_K=[[0,0],[.39,0],[.40,20],[.69,20],[.70,32],[.84,32],[.85,42],[1,42]];
-const LAYUP_PEN=1,LAYUP_GREEN_MIN=.2,LAYUP_MISS_MAX=2.9;
+const LAYUP_PEN=1.6,LAYUP_GREEN_MIN=.06,LAYUP_MISS_MAX=3.4;   /* layups: a smaller window than before, and the contest hurts them more (125% of the jumper penalty) */
 function lerpK(k,x){
   if(x<=k[0][0])return k[0][1];
   for(let i=1;i<k.length;i++)if(x<=k[i][0]){const a=k[i-1],b=k[i];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}
@@ -1200,25 +1312,27 @@ function lerpK(k,x){
 const missMul=(cp,layup)=>{const m=lerpK(MISS_K,cp);return layup?Math.min(LAYUP_MISS_MAX,1+(m-1)*LAYUP_PEN):m};
 /* Meter tiers as fractions of jump speed away from the apex: green (sure make), yellow (coin flip, front-rim brick),
    orange (long shot, barely clips the rim), red (airball). Everything scales with distance, defender and layup. */
-function tiers(p,o,layup){
-  const sw=shotWin(p,o),W=sw.w*(layup?1.9*(p.ch.fin||1)*T(p,'fin',1):1);
-  const fs=clamp(1.5-sw.dist/400,.35,1)*sw.dm;
+function tiers(p,o,layup,wm){
+  const sw=shotWin(p,o),W=sw.w*(layup?(wm||1.2)*Math.pow(p.ch.fin||1,1.4)*T(p,'fin',1):1);   /* a layup window is wider than a jumper's, but a poor finisher gets little of that and an elite one much of it */
+  const fs=clamp(1.5-sw.dist/400,.35,1)*sw.dm*sw.tp;
   /* the contest shrinks the green window in tiers (see GREEN_K), and the yellow and orange windows a little.
      Layups take 90% of the penalty (linear: 1 - 0.9 * green shrink, never below 20%).
      The green never drops below its MINPX_K width on the 120px meter, so a tiny sliver always stays. */
-  const gf=lerpK(GREEN_K,sw.cp)*(1-.15*sw.cp),   /* contest also thins the green a further up to 15% */gw=layup?Math.max(1-LAYUP_PEN*(1-gf),LAYUP_GREEN_MIN):gf,ow=1-.25*sw.cp;
+  const gf=lerpK(GREEN_K,sw.cp)*(1-.15*sw.cp),   /* contest also thins the green a further up to 15% */gw=layup?Math.max(1-LAYUP_PEN*(1-gf),LAYUP_GREEN_MIN):gf,ow=1-(layup?.4:.25)*sw.cp;
   /* momentum shrinks the windows after the floors are applied, so it is felt even where a window sits on its minimum */
   const mm=sw.mom*sw.ice;
   /* a rolled long dunk: the green window is sized by dunk rating (0.75x at the lowest rating, 1.25x at the highest) and the meter shows that same window */
   const dk=p.longRoll?.75+.5*clamp((((p.ch.dunk||1)*T(p,'dunk',1))-1)/.3,0,1):1;
-  return {g:Math.max(Math.max(.48*W,.07*fs)*gw*mm*dk*.8,lerpK(MINPX_K,sw.cp)/120),y:Math.max(W,.12*fs)*ow*mm,o:Math.max(1.6*W,.19*fs)*ow*mm,cm:sw.cm,cp:sw.cp};
+  /* being off the ideal costs more the farther you are: the windows of non-layups tighten with distance (up to 40%) */
+  const dp=layup?1:1/(1+clamp((sw.dist-200)/700,0,.4));
+  return {g:Math.max(Math.max(.48*W,.07*fs)*gw*mm*dk*.8*dp,lerpK(MINPX_K,sw.cp)/120),y:Math.max(W,.12*fs)*ow*mm*dp,o:Math.max(1.6*W,.19*fs)*ow*mm*dp,cm:sw.cm,cp:sw.cp};
 }
 function give(p){
   const b=st.ball;
   st.p.forEach(q=>{q.has=false});
   if(b.shot)shotMiss(b.shot);
-  if(st.missBy){p.stat.reb++;if(st.missBy===p)p.stat.oreb++;st.missBy=null}
-  p.has=true;b.state='held';b.owner=p;b.shot=null;b.noPick=null;
+  if(st.missBy){p.stat.reb++;if(st.missBy===p)p.stat.oreb++;tkGain(p,st.missBy===p?'oreb':'dreb');st.missBy=null}
+  p.has=true;b.state='held';b.owner=p;b.shot=null;b.noPick=null;b.oob=null;b.boxRoll=null;
 }
 function freshAI(){return {spot:0,jumped:false,think:0,tgtU:undefined,side:true,drive:false,bit:false}}
 function resetPositions(to){
@@ -1305,7 +1419,8 @@ function stepPlayer(p,o,inp,dt,act){
   if(p.pend)p.pend.t-=dt;
   /* ankle breakers: a short cooldown, and a pending check that is judged a moment after the move so the defender's reaction can be seen */
   p.ankleCd=Math.max(0,(p.ankleCd||0)-dt);p.kindSince=(p.kindSince||0)+dt;
-  if(p.ankleChk){p.ankleChk.t-=dt;if(p.ankleChk.t<=0){const c=p.ankleChk;p.ankleChk=null;if(p.has&&!p.dunking&&p.y>=FLOOR-4&&!p.meter)resolveAnkle(p,o,c)}}
+  if((p.meter||p.dunking)&&st.ankleMark&&st.ankleMark.by===p.idx){const o2=st.p[1-p.idx];if(o2.fall&&o2.fall.kind==='ankle')st.ankleMark.shot=true}
+  if(p.ankleChk){p.ankleChk.t-=dt;if(p.ankleChk.t<=0){const c=p.ankleChk;p.ankleChk=null;if(c.k==='euro'?!p.dunking:(p.has&&!p.dunking&&p.y>=FLOOR-4&&!p.meter))resolveAnkle(p,o,c)}}
   if(p.anim){p.anim.t+=dt*(p.anim.slow||1);if(p.anim.t>=p.anim.d)p.anim=null}
   if(p.dunking){stepDunk(p,o,dt);return}
   if(p.hang>0){p.hang=Math.max(0,p.hang-dt);p.vx=0;p.vy=0;return}
@@ -1326,7 +1441,7 @@ function stepPlayer(p,o,inp,dt,act){
   if(can&&!ftLock&&p.fakeLock&&p.stepReady&&(inp.r-inp.l)*p.ad>0){p.stepReady=false;p.push={vx:p.ad*250,t:.2};p.anim={n:'stepthru',t:0,d:1};puffDust(p,p.ad);sfx('dash');msg('STEP THRU',p.x,p.y-120,'#7fe0d8');
     /* the jump follows the dash: it starts as the dash ends, so the two run together */
     p.fakeLock=false;p.stepJump=.18}
-  if(p.stepJump>0){p.stepJump-=dt;if(p.stepJump<=0&&p.has&&p.y>=FLOOR-1){p.stepJump=0;p.vy=-p.ch.jump;p.jumpX=p.x;p.meter={t:0,m:0,cp:contestOf(p,o)};p.stepShot=true;p.toVx=p.ad*170;rollLong(p);
+  if(p.stepJump>0){p.stepJump-=dt;if(p.stepJump<=0&&p.has&&p.y>=FLOOR-1){p.stepJump=0;p.vy=-p.ch.jump;p.jumpX=p.x;p.meter=newMeter(p,o);p.stepShot=true;p.toVx=p.ad*170;rollLong(p);
       /* the step through rises and drives forward into the finish (like the NBA step-through: a forward lean, the ball carried low) */
       p.push={vx:p.ad*190,t:.45}}}
   let dir=(can&&!ftLock&&!p.fakeLock)?(inp.r-inp.l):0;
@@ -1334,14 +1449,31 @@ function stepPlayer(p,o,inp,dt,act){
   const sp=p.ch.spd*T(p,'spd',1)*(p.dash>0?2.3:1);
   /* a sharp reversal while running with the ball is a crossover: fast one way, then the input flips. Armed again once the player has slowed. */
   if(p.rvArm===undefined)p.rvArm=true;
-  if(p.has&&!airBefore&&!p.dash&&!p.meter&&dir&&Math.abs(p.vx)>130&&Math.sign(p.vx)===-dir&&p.rvArm){p.rvArm=false;queueAnkle(p,o,'cross',dir)}
+  if(p.has&&!airBefore&&!p.dash&&!p.meter&&dir&&Math.abs(p.vx)>130&&Math.sign(p.vx)===-dir&&p.rvArm&&(p.ankleCd||0)<=0){p.rvArm=false;playMove(p,crossFor(p,o));queueAnkle(p,o,'cross',dir)}   /* every crossover (off cooldown) shows a move, whether or not it fools the defender */
   if(Math.abs(p.vx)<70)p.rvArm=true;
-  p.vx+=(dir*sp-p.vx)*Math.min(1,dt*(airBefore?4:9));
+  /* a hesitation: running at a defender who is closing on you, you let go of the stick; the pause baits his lunge */
+  if(p.hsArm===undefined)p.hsArm=true;
+  if(p.has&&!airBefore&&!p.dash&&!p.meter&&!dir&&p.hsArm&&(p.ankleCd||0)<=0&&!p.ankleChk&&!st.ft&&p.vx*p.ad>120&&(o.x-p.x)*p.ad>25&&Math.abs(o.x-p.x)<150&&o.vx*p.ad<-40){p.hsArm=false;playMove(p,'hesi');queueAnkle(p,o,'hesi',p.ad)}
+  if(Math.abs(p.vx)<70)p.hsArm=true;
+  /* momentum: how fast the velocity follows the stick depends on weight and the speed rating. Heavy players are slow to get going, slide when they let go,
+     and take longer to reverse; light quick players start, stop and turn on a dime. After a hard landing everyone is sluggish for a moment */
+  const mass=p.mass||(p.mass=massOf(p.ch)),spU=clamp((p.ch.spd-140)/50,0,1);
+  let kk;
+  if(airBefore)kk=4;
+  else if(p.dash>0)kk=9;
+  else if(!dir)kk=(9+3*spU)/Math.pow(mass,1.1);
+  else if(p.vx*dir<-40)kk=(7.5+3*spU)/Math.pow(mass,.9);
+  else kk=(9+4*spU)/Math.pow(mass,.75);
+  if(p.land>0){kk*=.45;p.land=Math.max(0,p.land-dt)}
+  p.vx+=(dir*sp-p.vx)*Math.min(1,dt*kk);
   /* a jump shot always faces the rim (layups keep their own facing) */
-  if((p.meter&&!layupNow(p))||(p.anim&&SHOT_ANIMS.has(p.anim.n)))p.face=p.ad;else if(p.has&&p.dash>0&&p.dashDir===-p.ad)p.face=p.ad;else if(dir)p.face=dir;else if(p.has)p.face=p.ad;
-  if(can&&pressedJ&&!airBefore){
+  if(p.faceHold>0&&p.faceHold<5&&p.y>=FLOOR-2)p.faceHold-=dt;
+  if((p.meter&&!layupNow(p))||(p.anim&&SHOT_ANIMS.has(p.anim.n))||p.faceHold>0)p.face=p.ad;else if(p.has&&p.dash>0&&p.dashDir===-p.ad)p.face=p.ad;else if(dir)p.face=dir;else if(p.has)p.face=p.ad;
+  /* free throws: the two-ball cross game (see ftTick) replaces the jump and the meter */
+  if(st.ft&&p===st.ft.p&&can&&p.has&&!p.dunking&&p.y>=FLOOR-2&&!st.ball.shot)ftTick(p,o,dt,pressedJ&&!airBefore);
+  if(can&&pressedJ&&!airBefore&&!ftLock&&!(p.land>.09)){
     if(!ftLock){p.vy=-p.ch.jump;p.jumpX=p.x;p.toVx=p.vx;rollLong(p)}p.fakeT=0;p.fakeLock=false;p.stepReady=false;if(p.anim&&p.anim.n==='fake')p.anim=null;
-    if(p.has&&!p.dunking)p.meter={t:0,m:0,cp:contestOf(p,o)};
+    if(p.has&&!p.dunking)p.meter=newMeter(p,o);
     /* a shot taken right out of a dash: backward is a fadeaway, forward is a pull-up. The animation starts at the jump so the dash flows into it */
     p.dashShot=null;
     if(p.has&&!p.dunking&&p.dashT<=.4){const ds=p.dashDir===-p.ad?'fadeaway':'pullup';p.dashShot=ds;p.anim={n:ds,t:0,d:ANIMS[ds].d,slow:.45};announce(p,ds,true)}
@@ -1351,21 +1483,36 @@ function stepPlayer(p,o,inp,dt,act){
   p.x=clamp(p.x+p.vx*dt,68,732);
   /* a heavily contested shooter is rushed: the jump (and so the meter) runs up to 18% faster */
   p.vy+=PG*dt*(p.meter&&p.meter.cp>.4?1+.18*(p.meter.cp-.4)/.6:1);p.y+=p.vy*dt;
+  if(p.y<FLOOR-1&&!p.inAir){p.inAir=true;p.defX0=o.x;p.bumpAcc=0}   /* the jump just began: remember where the defender was */
   let landed=false;
-  if(p.y>=FLOOR){p.y=FLOOR;p.vy=0;if(airBefore){landed=true;p.stepShot=false}}
+  if(p.y>=FLOOR){
+    const iv=p.vy;p.y=FLOOR;p.vy=0;
+    if(airBefore){
+      landed=true;p.stepShot=false;
+      /* a hard landing costs a short recovery (more for a heavy player), and thuds */
+      if(iv>300&&!p.dunking&&!p.fall){p.land=(clamp((iv-300)/1600,0,.18)+(p.landExtra||0))*Math.pow(p.mass||massOf(p.ch),.9);p.landMax=Math.max(p.land,.001);sfxLand(clamp((iv-300)/500,.1,1)*(p.mass||1))}
+      {const q=st.p[1-p.idx],under=q.y>=FLOOR-14&&Math.abs(q.x-p.x)<18;
+       p.landKind=(p.airHit>.5||(p.landExtra||0)>.1||under)?'stumble':(p.airHit>.2||(p.landExtra||0)>.05)?'one':(iv>900||(p.land||0)>.2)?'hard':'soft'}
+      if(p.afterDunk){p.afterDunk=false;p.landKind='hard';p.landMax=Math.max(p.landMax||0,.26);p.land=Math.max(p.land||0,.22);if(p.postAnim){p.anim={n:p.postAnim,t:0,d:1};p.postAnim=null}}
+      jumpFoul(p);p.inAir=false;if(p.faceHold>0)p.faceHold=.45;   /* he keeps facing the hoop through the landing, even if he was knocked or is holding a direction */
+      /* coming down out of a shot, the shot pose is over: no fadeaway, pull-up or layup form on the floor; the landing takes over */
+      if(p.anim&&(SHOT_ANIMS.has(p.anim.n)||LAYUPS.some(q=>q[0]===p.anim.n)))p.anim=null;
+      p.landExtra=0;p.airHit=0;p.bumpAcc=0;p.handOn=false;
+    }
+  }
   p.run+=Math.abs(p.vx)*dt*.06;
   if(p.meter){
     if(!can||!p.has)p.meter=null;
     else{
-      p.meter.t+=dt;p.meter.m=1-Math.abs(p.vy)/p.ch.jump;p.meter.cp=contestOf(p,o);
-      if(releasedJ){if(st.ft&&p===st.ft.p)ftRelease(p,o);else releaseShot(p,o)}
+      p.meter.t+=dt;p.meter.m=1-Math.min(1,Math.abs(p.vy/p.ch.jump-(p.meter.ideal||0)));p.meter.cp=contestOf(p,o);
+      if(releasedJ&&!(st.ft&&p===st.ft.p))releaseShot(p,o)
     }
   }
   if(p.pend&&(p.pend.t<=0||landed)){const pe=p.pend;p.pend=null;if(p.has)launch(p,pe.c)}
   if(p.fall){
     const F=p.fall;F.t+=dt;
     if(!F.land&&landed){F.land=F.t;F.al=sm(clamp(F.t/.22,0,1))*.95;st.shake=Math.max(st.shake,.3);sfx('bounce');puffDust(p,F.bd||1)}
-    if(F.kind&&!F.thud&&F.t>(F.kind==='jump'?.5:.42)){F.thud=true;puffDust(p,F.bd||1);st.shake=Math.max(st.shake,.35)}
+    if(F.kind&&F.kind!=='jump'&&!F.thud&&F.t>.42){F.thud=true;puffDust(p,F.bd||1);st.shake=Math.max(st.shake,.35)}
     p.stun=Math.max(p.stun,.25);
     if(F.land&&F.t-F.land>(F.rec||1.2)){p.fall=null;p.stun=.1}
   }
@@ -1376,7 +1523,7 @@ function stepPlayer(p,o,inp,dt,act){
   }
 }
 function deadBall(p,o){
-  tkGain(p,'travel');p.stat.to++;
+  tkGain(p,'to');p.stat.to++;
   const b=st.ball;
   p.has=false;b.state='loose';b.owner=null;b.vx=0;b.vy=-120;b.shot=null;
   b.x=p.x+p.face*18;b.y=p.y-30;b.noPick={p,t:2};
@@ -1390,7 +1537,11 @@ function startFake(p){
 function startDash(p,o,inp){
   const dir=(inp.r-inp.l)||p.face;
   p.dash=.26;p.dashCd=(p.ch.dcd||1.4)*T(p,'dcd',1);p.dashDir=dir;p.dashT=0;sfx('dash');
-  if(p.has){p.protect=.55;puffDust(p,dir);if(dir===-p.ad)p.step=1.3;queueAnkle(p,o,'dash',dir)}
+  if(p.has){p.protect=.55;puffDust(p,dir);if(dir===-p.ad)p.step=1.3
+    const fresh=(p.ankleCd||0)<=0&&!p.ankleChk&&!st.ft;   /* the move is off cooldown */
+    queueAnkle(p,o,'dash',dir);
+    /* dashing straight at a close defender is a spin move; any other dash stays a plain dash */
+    if(fresh&&dir===p.ad&&(o.x-p.x)*p.ad>0&&Math.abs(o.x-p.x)<75)playMove(p,'spinmove')}
 }
 /* ---------- ankle breakers ----------
    A dash with the ball or a sharp reversal while running (a crossover) can fool the defender. The check is made a moment after the move
@@ -1400,45 +1551,118 @@ function startDash(p,o,inp){
      3. the mover's ball security and speed ratings
      4. the defender's perimeter defense and speed ratings
    A pump fake does not count; it already has its own bite. */
-const ANKLE_CD=1.2,ANKLE_DELAY=.1;
+const ANKLE_CD=2.5,ANKLE_DELAY=.1;   /* one move (a crossover or a dash with the ball) per 2.5s, so it can't be spammed */
+function playMove(p,name){if(!p.anim)p.anim={n:name,t:0,d:ANIMS[name].d}}
+/* the crossover animation by situation: between the legs when the defender is right in front, behind the back at full speed, otherwise a plain crossover */
+function crossFor(p,o){
+  const ag=Math.abs(o.x-p.x),front=(o.x-p.x)*p.ad>0;
+  if(front&&ag<56)return 'btl';
+  if(Math.abs(p.vx)>=p.ch.spd*.97)return 'bbk';
+  return 'crossover';
+}
+/* a layup with a defender right in front is a euro step: a pure style move (two long steps around him), no ankle or stumble odds */
+function layupFor(p,o){
+  const h=hoops[p.atk],dist=Math.abs(p.x-h.x),dd=Math.abs(o.x-p.x),front=!o.fall&&(o.x-p.x)*p.ad>0;
+  const cp=contestOf(p,o),open=cp<.22,hot=cp>.5,fast=Math.abs(p.vx)>p.ch.spd*.85,slow=Math.abs(p.vx)<150;
+  const w={layup:3,layin:2,fingerroll:1,scoop:1,floater:1,teardrop:.8,hook:.5,reverse:.5,hangscoop:.5,upunder:.5,doubleclutch:.4,behindback:.15,eurostep:0,spinlay:.35,windmilllay:.12};
+  const m=(k,f)=>{w[k]*=f};
+  if(front&&dd<110)w.eurostep=4;                                           /* a defender right in front: go around him */
+  if(front&&dd<70){m('upunder',2);m('reverse',1.8);m('spinlay',1.8);m('layin',.6)}
+  if(!front){m('fingerroll',1.5);m('layin',1.4);m('windmilllay',1.5)}      /* nobody in the way */
+  if(dist>170){m('fingerroll',3);m('floater',2);m('layin',.6);m('scoop',.4);m('upunder',.4);m('hook',0);m('reverse',0);m('spinlay',0);m('hangscoop',.3)}
+  else if(dist<90){m('scoop',1.6);m('reverse',2);m('hook',2.5);m('spinlay',2.5);m('hangscoop',2);m('floater',.4);m('fingerroll',.5)}
+  if(hot){m('floater',2.5);m('teardrop',2.5);m('hook',2);m('hangscoop',2.5);m('upunder',2.5);m('doubleclutch',2);m('spinlay',2);m('layin',.5);m('layup',.6);m('fingerroll',.6);m('behindback',.3);m('windmilllay',.3)}
+  if(open){m('layup',1.5);m('layin',1.8);m('fingerroll',1.5);m('windmilllay',3);m('behindback',3);m('floater',.4);m('hook',.3);m('hangscoop',.3)}
+  if(fast&&open){m('fingerroll',1.8);m('windmilllay',2);m('layin',1.5);m('scoop',.5)}
+  if(slow){m('scoop',1.5);m('floater',1.5);m('hangscoop',1.5);m('fingerroll',.5)}
+  if(p.tkOn){m('windmilllay',4);m('behindback',4);m('spinlay',2)}          /* on fire: the flashy ones */
+  /* fresh: the last two styles used are much less likely */
+  if(p.lay1)m(p.lay1,.25);if(p.lay2)m(p.lay2,.6);
+  let tot=0;for(const k in w)tot+=w[k];let r=Math.random()*tot,pk='layup';
+  for(const k in w){r-=w[k];if(r<=0){pk=k;break}}
+  p.lay2=p.lay1;p.lay1=pk;
+  return pk;
+}
 function queueAnkle(p,o,kind,md){
   if(!p.has||(p.ankleCd||0)>0||p.ankleChk||st.ft)return;
-  p.ankleChk={t:ANKLE_DELAY,k:kind,md,rep:p.lastKind===kind&&p.kindSince<2,vary:!!p.lastKind&&p.lastKind!==kind&&p.kindSince<1.4};
+  p.ankleChk={t:ANKLE_DELAY,k:kind,md,rep:p.lastKind===kind&&p.kindSince<4,vary:!!p.lastKind&&p.lastKind!==kind&&p.kindSince<4};
   p.lastKind=kind;p.kindSince=0;p.ankleCd=ANKLE_CD;
 }
 /* odds (0 to .9) that the defender is fooled by this move right now; kept apart so it can be tested */
 function ankleOdds(p,o,c){
   const ag=Math.abs(o.x-p.x),front=(o.x-p.x)*p.ad;
-  if(front<-10||ag>135||o.fall||o.dunking||o.stun>0)return 0;
+  /* a defender who is off the floor (jumping, hanging, or about to land) can't be broken: his feet aren't planted */
+  if(front<-10||ag>135||o.fall||o.dunking||o.stun>0||o.y<FLOOR-3||Math.abs(o.vy||0)>40||(o.hang||0)>0)return 0;
   const R=p.ch.R||{},Ro=o.ch.R||{};
   const att=(.65*(R.hnd||50)+.35*(R.spd||50))/99,def=(.6*(Ro.pdef||50)+.4*(Ro.spd||50))/99;
   let q=1-clamp(Math.abs(ag-62)/75,0,1);
   q*=c.rep?.65:c.vary?1.15:1;
   /* did he commit the wrong way? positive when he is moving against where the move goes */
   const os=Math.max(60,o.ch.spd);
-  let wv=clamp(-(o.vx*c.md)/(os*.7),-1,1);
+  let wv=clamp(-(o.vx*c.md)/(os*.7),-1,1)*(.85+.3*Math.min(1.3,o.mass||1));   /* a heavy defender can't change direction as fast, so a wrong guess costs him more */
   /* in takeover the wrong-way bonus is trimmed by 15%, so a defender guessing wrong is a bit less of a sure thing */
   if(p.tkOn&&wv>0)wv*=.85;
   const P=.30*(.3+.7*clamp(q,0,1.15))+.45*(att-def)+.42*wv*(1.15-.5*def)-.06+(o.y<FLOOR-4?.25:0);
-  /* less often than before: the odds are scaled to 60%. In takeover the mover is much more dangerous: 1.35x */
-  return clamp(P*.6*(p.tkOn?1.35:1),.02,.9);
+  /* less often again: the odds are scaled to 45% (was 60%). In takeover the mover is much more dangerous: 1.35x */
+  return clamp(P*.45*(p.tkOn?1.35:1),.02,.9);
+}
+/* a defender who is partly fooled stumbles instead: he staggers the way he was already leaning and loses a step. Not a takeover gain.
+   It is more common than an ankle break (see resolveAnkle). */
+function stumble(p,o,c){
+  o.stun=Math.max(o.stun,.45);o.anim={n:'stumble',t:0,d:ANIMS.stumble.d};
+  const dirw=p.ad;   /* a small step back, away from the mover */
+  o.push={vx:dirw*80,t:.22};   /* a tiny stagger back: about 18px */
+  msg('STUMBLE',o.x,o.y-130,'#7fe0d8');puffDust(o,dirw);st.hitstop=Math.max(st.hitstop||0,.03);
+  st.cheerLvl=Math.max(st.cheerLvl,.3);cheer(.15,1);spawnFlash(3);   /* a small reaction from the stands */
+}
+/* the stands erupt: everyone is on their feet and jumping with arms up, flashbulbs everywhere, and the cheer comes in three layered waves */
+function crowdPop(k){
+  st.pop={t:0,d:2.6*k};st.excite=Math.max(st.excite,.9);spawnFlash(26);
+  cheer(.75*k,2.4);setTimeout(()=>cheer(.55*k,1.9),220);setTimeout(()=>cheer(.4*k,1.5),520);
+}
+/* ---------- replays: only for an ankle breaker followed by a make before the defender gets up ---------- */
+const REC=[];let recOwner=null;
+function recClone(o){const c={};for(const k in o){const v=o[k];c[k]=(v&&typeof v==='object'&&!Array.isArray(v)&&k!=='ch'&&k!=='inp'&&k!=='owner'&&k!=='look')?Object.assign({},v):v}return c}
+function recFrame(){
+  if(recOwner!==st){REC.length=0;recOwner=st}
+  const ts=performance.now()/1000;
+  /* the rim, backboard and net are recorded too, so a replay shows them flexing and swaying as they did live */
+  const hs=hoops.map(h=>{const nd=new Float32Array(h.net.nodes.length*2);h.net.nodes.forEach((n,i)=>{nd[2*i]=n.x;nd[2*i+1]=n.y});return{r:h.rOff||0,b:h.bOff||0,nd}});
+  REC.push({ts,p:[recClone(st.p[0]),recClone(st.p[1])],b:recClone(st.ball),h:hs});
+  while(REC.length&&ts-REC[0].ts>12)REC.shift();
+}
+function startReplay(){
+  const q=st.rpq;st.rpq=null;if(!q)return;
+  const fr=REC.filter(f=>f.ts>=q.from&&f.ts<=q.to);
+  if(fr.length<12)return;
+  st.replay={fr,clock:0,spd:.6,i:0};
+}
+function endReplay(){if(st)st.replay=null}
+/* a shot started (the jump) or released while the ankle-broken defender is still down counts for the replay */
+function ankleShotFlag(p){
+  const m=st.ankleMark;if(!m||m.by!==p.idx)return false;
+  const o=st.p[1-p.idx],r=!!(m.shot||(o.fall&&o.fall.kind==='ankle'));m.shot=false;return r;
 }
 function resolveAnkle(p,o,c){
-  if(Math.random()>=ankleOdds(p,o,c))return;
-  startFall(o,p,'ankle');o.fall.rec=1.65;
+  const P=ankleOdds(p,o,c);if(P<=0)return;
+  /* the odds from ankleOdds are the stumble's; a full ankle breaker is rarer, 65% of that */
+  const A=P*.65,r=Math.random();
+  if(r>=A){if(r<A+P)stumble(p,o,c);return}
+  startFall(o,p,'ankle');o.fall.rec=1.65;st.ankleMark={by:p.idx,ts:performance.now()/1000};
   tkGain(p,'ankle');
   msg('ANKLE BREAKER',p.x,p.y-150,'#ffd166');
   /* the moment: a freeze frame, gold sparks at his feet, the crowd goes up, and the mover blows by with a flourish */
   st.hitstop=Math.max(st.hitstop||0,.07);
   st.flash=Math.max(st.flash||0,.5);st.shake=Math.max(st.shake,.25);
-  st.cheerLvl=Math.max(st.cheerLvl,.8);cheer(.4,1.4);
+  st.cheerLvl=1;crowdPop(1);
   for(let i=0;i<14;i++){const a=-Math.PI/2+(Math.random()-.5)*2.6,sp=120+Math.random()*180;
     emit({x:o.x+(Math.random()-.5)*16,y:FLOOR-4,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:.35+Math.random()*.25,size:1.8+Math.random()*2,col:Math.random()<.5?'#ffd34d':'#fff3b0',g:420,add:true,shrink:true})}
-  if(!p.anim)p.anim={n:'crossover',t:0,d:ANIMS.crossover.d};
+  if(!p.anim)p.anim={n:'crossover',t:0,d:ANIMS.crossover.d};   /* a dash that fooled him gets the flourish too (a crossover is already playing it) */
 }
 /* the shove: on offense, the steal button pushes the defender in front back. Only on the ground, only at arm's length. It costs a little of the takeover bar; without enough, the bar shakes red. */
 function shoveMove(p,o){
   if(p.y<FLOOR-4)return;
+  if(o.fall&&o.fall.kind==='ankle')return;   /* no shoving a defender whose ankles are broken (and no takeover cost) */
   if(!(Math.abs(o.x-p.x)<60&&(o.x-p.x)*p.ad>0))return;
   if(p.to<.2){p.nobar=.25;return}
   p.to=clamp(p.to-.2,0,1);
@@ -1464,32 +1688,67 @@ function trySteal(p,o){
 }
 function steal(p,o){
   o.has=false;o.meter=null;o.stun=.55;o.vx=p.face*160;
-  o.stat.to++;give(p);tkGain(p,'stl');p.stat.stl++;
+  o.stat.to++;give(p);tkGain(o,'to');tkGain(p,'stl');p.stat.stl++;
   msg('STEAL',p.x,p.y-110,'#3fd3c6');sfx('steal');
   /* a steal: the crowd reacts, and a close game gets the big reaction with more flashes */
   if(st.crunch){st.cheerLvl=Math.max(st.cheerLvl,.9);cheer(.6,2.4);spawnFlash(12)}
   else{st.cheerLvl=Math.max(st.cheerLvl,.4);cheer(.3,1.6);spawnFlash(2)}
 }
+/* ---------- the ideal release (like 2K): where in the jump the green window sits is not always the apex ----------
+   It is a signed offset in jump speed (negative = on the way up, positive = just after the top), fixed when the jump starts. It depends on:
+   the shot type (a layup goes up on the way up, a pull-up is quick, a fadeaway hangs), the distance (long shots are held to the top),
+   being on the move (rushed), the contest (a hand in the face rushes you), and the shooter (a signature release per player;
+   better shooters sit closer to the apex, so they are more consistent). */
+function nameHash(str){let h=0;for(let i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))%1000;return h/1000}
+function idealOf(p,o){
+  const h=hoops[p.atk],dist=Math.abs(p.x-h.x),R=p.ch.R||{},lay=layupNow(p);
+  const cp=contestOf(p,o),run=clamp(p.vx*p.ad/Math.max(1,p.ch.spd),-1,1);   /* + means running at the hoop, - means moving away from it */
+  let d=0;
+  if(lay)d=-.12-.05*Math.abs(run);                               /* a layup goes up on the way up; the faster the drive the earlier */
+  else{
+    if(p.dashShot==='pullup')d-=.10;else if(p.dashShot==='fadeaway')d+=.16;   /* a pull-up is quick, a fadeaway hangs at the top */
+    if(p.stepShot)d+=.05;                                         /* a step-through is released a touch late */
+    if(p.step>0)d+=.06;                                           /* a step-back gets its space and is held a moment */
+    d+=.10*clamp((dist-120)/260,0,1);                             /* the farther the shot, the longer it is held */
+    d-=.09*run;                                                   /* running at the hoop rushes it, moving away holds it */
+  }
+  d-=.14*cp;                                                      /* a hand in the face rushes the release */
+  d+=(nameHash(p.ch.name||'x')-.5)*.1;                            /* each shooter's own release */
+  const sk=((lay?R.fin:dist>340?R.three:R.mid)||50)/99;
+  d*=1.25-.5*sk;                                                  /* better shooters sit closer to the top, so they are more consistent */
+  d+=(Math.random()-.5)*.03;                                      /* and no two releases are exactly the same, so there is no rhythm to count */
+  return clamp(d,-.3,.3);
+}
+function newMeter(p,o){return {t:0,m:0,cp:contestOf(p,o),ideal:idealOf(p,o)}}
+/* a green is not always a make: only when the shot is heavily contested (over 70%) it can rim out. The chance climbs with the contest (up to 40%), is lower for good shooters at that shot, higher from farther away, and halved in takeover */
+function greenMissChance(p,cp,dist,layup){
+  const R=p.ch.R||{},sk=((layup?R.fin:dist>340?R.three:R.mid)||50)/99;
+  const base=clamp((cp-.5)/.5,0,1)*.55;
+  return clamp(base*(1.25-.5*sk)*(1+.3*clamp(dist/450,0,1))*(p.tkOn?.5:1),0,.6);
+}
 function releaseShot(p,o){
-  const u=Math.abs(p.vy)/p.ch.jump,sgn=p.vy<0?-1:1;
+  /* the error is measured from this shot's ideal release moment, not the apex: before it is EARLY, after it is LATE */
+  const e=p.vy/p.ch.jump-((p.meter&&p.meter.ideal)||0),u=Math.abs(e),sgn=e<0?-1:1;
   p.meter=null;
   const h=hoops[p.atk],dist=Math.abs(p.x-h.x),air=p.y<FLOOR-10;
   if(air&&dist<100){
-    if(Math.random()<Math.min(1,(p.ch.dunk||1)*T(p,'dunk',1))){
-      /* a short dunk goes in on a generous chance set by dunk rating: 88% at the lowest rating, up to 98% at the highest. A miss is the natural rim bounce. */
-      /* openness (cm: 1 = wide open, 0 = fully contested) adds up to +5 points when wide open and takes up to 25 points off when heavily contested */
-      const cm=tiers(p,o,false).cm;
-      const goIn=Math.random()<clamp(.88+.1*clamp(((p.ch.dunk||1)*T(p,'dunk',1)-1)/.3,0,1)+.05*cm-.25*(1-cm),.7,.99);
-      startDunk(p,h,pick(CLOSE_DUNKS),false,!goIn);return}
-    launch(p,{layup:true,u,sgn,anim:pick(LAYUPS)});return;
+    /* once he has started coming down he can't go back up for a dunk: that is a layup */
+    if(p.vy<=30&&Math.random()<Math.min(1,(p.ch.dunk||1)*T(p,'dunk',1))){
+      /* the release timing decides the dunk. The windows are dunkTiers: a layup's meter at a smaller multiplier, scaled by dunk rating, shrunk by the contest like any other shot.
+         green: a clean slam. yellow: goes in most of the time. orange: a weak one-hand finish that sometimes goes in. red: a miss (the ball is slammed onto the front of the rim and bounces out) */
+      const t=dunkTiers(p,o);
+      const tier=u<=t.g?'green':u<=t.y?'yellow':u<=t.o?'orange':'red';
+      const goIn=tier==='green'||(tier==='yellow'&&Math.random()<.85)||(tier==='orange'&&Math.random()<.4);
+      startDunk(p,h,tier==='orange'?'onehand':pick(CLOSE_DUNKS),false,!goIn);return}
+    launch(p,{layup:true,u,sgn,anim:layupFor(p,o)});return;
   }
   /* a long dunk rolled at takeoff: the release timing decides whether it goes in (a clean release) or rims out */
   if(p.longRoll&&dist<=LONG_DUNK_MAX){
     p.longRoll=false;
     /* long dunks are rare, so a rolled long dunk always goes in. It flies like a layup (natural jump and body) rather than the scripted dunk body */
     /* the body flies on its natural jump, and the chosen long-dunk style plays in the air while it does */
-    const style=p.longStyle||pick(LONG_DUNKS);
-    launch(p,{layup:true,u,sgn,anim:pick(LAYUPS),dunkIn:true});
+    const style=(p.longStyle&&(p.longStyle!=='jordan'||dist>=JORDAN_MIN)&&(p.longStyle!=='backboard'||dist>=BACKBOARD_MIN))?p.longStyle:longPick(dist);
+    launch(p,{layup:true,u,sgn,anim:'layup',keepAnim:true,dunkIn:true});
     p.airDunk={style,t:0,dur:99,slam:Math.random()<.5?'windmill':'twohand'};
     return;
   }
@@ -1498,7 +1757,7 @@ function releaseShot(p,o){
   if(p.stepShot&&dist<=200){
     launch(p,{layup:false,u,sgn,anim:'stepUnder'});return}
   if(layupNow(p)){
-    launch(p,{layup:true,u,sgn,anim:pick(LAYUPS)});return;
+    launch(p,{layup:true,u,sgn,anim:layupFor(p,o)});return;
   }
   if(p.dashShot){const ds=p.dashShot;p.dashShot=null;launch(p,{layup:false,u,sgn,anim:ds,keepAnim:true});return}
   let an='jumper';
@@ -1515,7 +1774,7 @@ const gauss=()=>Math.sqrt(-2*Math.log(Math.random()+1e-9))*Math.cos(2*Math.PI*Ma
 /* Where the ball is aimed on the rim. The release tier and the shot type decide it, and the solve in launch() turns that target into a velocity.
    Greens: swishes at the center, or touches the rim edge and drops in (steering guarantees the make). Layups mostly go off the glass or touch the rim, rarely swish.
    Yellow and orange: always touch the rim edge (front iron if early, back iron if late). Red: airball just outside the rim. */
-const YEL_K=()=>.7+Math.random()*.45,ORG_K=()=>.9+Math.random()*.45;
+const YEL_K=()=>.95+Math.random()*.5,ORG_K=()=>1.35+Math.random()*.55;
 /* Where the ball is aimed on the rim or glass. The release tier and shot type decide it, and the solve in launch() turns that target into a velocity.
    Greens: swish, or touch the rim edge and drop in (steering guarantees the make). Layups: go off the glass or touch the rim; yellow and orange layups always touch something.
    Red layups hit the front rim and bounce out. Jumpers: yellow/orange touch the rim edge, red airballs just short of it.
@@ -1532,6 +1791,8 @@ function shotAim(p,h,c,tier,bank,side,hiArc){
       return edge(.9,dir);
     }
     if(tier==='red')return edge(1,side);
+    /* a yellow or orange layup that is not meant to go in must not be aimed at the glass (which drops in) or the middle: it catches the near iron and spins out */
+    if(c.lo==='out')return edge(1.12+Math.random()*.25,side);
     return r<.5?glass:edge(.9,dir);
   }
   if(tier==='green')return {x:h.x,y:RIMY+6};
@@ -1562,10 +1823,18 @@ function launch(p,c){
   if(c.u<=t.g)tier='green';else if(c.u<=t.y)tier='yellow';else if(c.u<=t.o)tier='orange';else tier='red';
   /* a long dunk that was rolled at takeoff is played as a layup-style flight that always goes in */
   if(c.dunkIn)tier='green';
+  if(c.forceTier)tier=c.forceTier;   /* a free throw is decided by its own two-ball timing and rating */
+  /* a body bumped him in the air before he let go: the release is thrown off, and may drop a grade (more likely the harder and heavier the hit) */
+  let bumped=false;
+  if((p.airHit||0)>.05&&!c.forceTier&&!c.dunkIn&&!(st.ft&&st.ft.p===p)&&Math.random()<clamp(p.airHit*.9,0,.85)){
+    tier=tier==='green'?'yellow':tier==='yellow'?'orange':'red';bumped=true;
+  }
+  p.airHit=0;
   const when=c.sgn<0?'EARLY':'LATE',pre=c.layup?'LAYUP · ':'';
-  const label={green:'GREEN',yellow:pre+'CLOSE · '+when,orange:pre+'OFF · '+when,red:pre+'WAY OFF · '+when}[tier];
-  const col={green:'#3ddc84',yellow:'#f2c92c',orange:'#f08a24',red:'#ef4f48'}[tier];
-  if(tier==='green'){tkGain(p,'green');sfxGreen()}
+  const label=c.ftLabel||({green:'GREEN',yellow:pre+'CLOSE · '+when,orange:pre+'OFF · '+when,red:pre+'WAY OFF · '+when}[tier]);
+  const col=c.ftCol||{green:'#3ddc84',yellow:'#f2c92c',orange:'#f08a24',red:'#ef4f48'}[tier];
+  /* the green takeover bonus is for real releases only: not free throws, and not a long dunk that was forced to green at takeoff */
+  if(tier==='green'){if(!(st.ft&&st.ft.p===p)&&!c.dunkIn)tkGain(p,'green');if(!c.ftLabel||c.ftPerfect)sfxGreen()}
   /* the contest level at the moment of release: a floating badge and a floor indicator that fades out */
   const cp=t.cp;
   if(!(st.ft&&st.ft.p===p)){
@@ -1575,7 +1844,10 @@ function launch(p,c){
   }
   const n=clamp(c.u/Math.max(t.o,.02),0,3);
   const sx=p.x+p.face*10,sy=p.y-(c.layup?84:66);
-  if(tier==='green')burstSparks(sx,sy);
+  if(tier==='green'&&(!c.ftLabel||c.ftPerfect))burstSparks(sx,sy);
+  /* a green is not a sure make any more: a contested one can rim out, from 50% contested up to about 55% when smothered (more for weaker shooters and longer shots, half in takeover) */
+  let greenMissed=false;
+  if(tier==='green'&&!c.dunkIn&&!(st.ft&&st.ft.p===p)&&Math.random()<greenMissChance(p,t.cp,dist,!!c.layup)){tier='orange';greenMissed=true}
   /* half of the yellow/orange jumpers are aimed at the back iron */
   const hiArc=!c.layup&&(tier==='yellow'||tier==='orange')&&Math.random()<.5;
   /* some jumpers are aimed off the backboard (bank shots) */
@@ -1588,8 +1860,8 @@ function launch(p,c){
      front iron, a late release (long) aims at the back iron. How far the target sits from the rim center grows with the tier. */
   const side=Math.sign(p.x-h.x)||1;
   /* a layup's make is decided here: green always, yellow and orange sometimes, red never. Where it touches is up to the aim. */
-  const LAYUP_IN={yellow:.75,orange:.5,red:0};
-  c.lo=c.layup&&tier!=='green'?(Math.random()<LAYUP_IN[tier]*(1-.9*(1-t.cm))?'in':'out'):undefined;
+  const LAYUP_IN={yellow:.5,orange:.25,red:0};
+  c.lo=c.layup&&tier!=='green'?(greenMissed?'out':(Math.random()<LAYUP_IN[tier]*(1-(1-t.cm))?'in':'out')):undefined;
   const aim=shotAim(p,h,c,tier,bank,side,hiArc);
   let aimX=aim.x;let aimY=aim.y;
   /* free throws: green swishes in; yellow and orange hit the front of the rim and may roll in; red mostly hits the rim and sometimes airballs */
@@ -1604,6 +1876,7 @@ function launch(p,c){
   S=Math.min(S,240);
   /* a red is a clean airball near the rim: its error is kept small so it can't drop in */
   if(tier==='red')S=Math.min(S,6);
+  const redZ=tier==='red'&&!c.layup&&!(st.ft&&st.ft.p===p);
   /* yellow and orange are aimed onto the rim edge with no random error, so they always touch it and never airball */
   if(tier==='yellow'||tier==='orange')S=Math.min(S,16*(1+1.5*(1-t.cm)));
   /* free throws that aren't green are aimed tighter, so yellow reliably touches the rim */
@@ -1614,22 +1887,81 @@ function launch(p,c){
   }
   b.x=sx;b.y=sy;
   /* spin: backspin on jumpers, topspin on layups */
-  b.w=c.layup?-1:1;
+  /* every shot leaves the hand with backspin (a layup's is lighter and varies); it decides how the ball grabs the rim and the glass */
+  {
+    /* backspin by shot: a floater barely spins, a fadeaway and a deep three get more, and better shooters put more on it */
+    const R_=p.ch.R||{},sk=((dist>340?R_.three:R_.mid)||50)/99;
+    const am={stepUnder:.45,hook:.6,pullup:.95,fadeaway:1.15,stepHigh:1.05}[c.anim]||1;
+    b.w=side*(c.layup?3+Math.random()*4:SPIN*am*(.75+.4*sk)*(.85+Math.random()*.3)*(1+.15*clamp((dist-200)/250,0,1)));
+  }
+  b.z=0;b.vz=0;
   b.bbE=c.layup?LAYUP_BB_E:BB_E;
-  if(sure&&c.layup){const bank=solveBank(sx,sy,h);if(bank){aimX=bank.x;aimY=bank.y}}
+  if(sure&&c.layup){const bank=solveBank(sx,sy,h,b.w);if(bank){aimX=bank.x;aimY=bank.y;c.bankLift=bank.lift}else{aimX=h.x;aimY=RIMY+6;c.bankLift=45}   /* no glass shot fits from here: a green drops in over the front iron */}
   /* every shot gets a real arc: the apex sets vy, the flight time follows from it, and vx covers the distance in that time.
      Jumpers peak well above the rim; layups peak just above their glass target so the ball is dropping when it reaches it. */
-  let apexY=c.layup?aimY-25:Math.max(48,RIMY-118-dist*.02)+(Math.random()*12-6);
+  let apexY=c.layup?aimY-(c.bankLift||25):Math.max(48,RIMY-118-dist*.02)+(Math.random()*12-6);
   /* a non-green release under heavy contest (over 40%) goes up higher to get over the defender. A green stays exact */
   if(!sure&&!c.layup)apexY=Math.max(20,apexY-lerpK(LIFT_K,cp));
   /* the underhand step through is a high floater: it peaks well above the rim. The solve still aims it, so the meter and the tier still decide where it goes */
   if(c.anim==='stepUnder')apexY=Math.max(30,RIMY-110);
+  if((sure||ftShot)&&!c.layup)aimX=solveJump(sx,sy,h,b.w,b.bbE,aimX,aimY,apexY);
   const av=arcVel(sx,sy,aimX,aimY,apexY);
   b.vx=av.vx+gauss()*S;
   b.vy=av.vy+gauss()*S*.6;
-  b.state='air';b.owner=null;
+  if(redZ)b.z=gauss()*10;
+  b.zT=b.z;
+  /* Yellow and orange jumpers: the make is decided by the shooter, the distance and the contest, and the flight is then the real physics.
+     Candidate releases (aim point, arc, error) are run through the same ball motion in advance, and the first one that touches the rim
+     and ends the way the roll said is thrown. So every yellow or orange touches iron, none swishes or airballs, and a miss is a real
+     rim-out, front-iron brick or back-iron bounce, not a fake. Open: about 38% yellow and 12% orange. Contest cuts it hard. */
+  if((tier==='yellow'||tier==='orange')&&!c.layup&&!ftShot&&!bank&&!c.dunkIn){
+    const R_=p.ch.R||{},sk=((dist>340?R_.three:R_.mid)||50)/99;
+    let pm=(greenMissed?.3:tier==='yellow'?.38:.12)*(.8+.4*sk)*(1-.2*clamp(dist/450,0,1))*(1-.75*clamp(cp/.9,0,1))*(p.tkOn?1.25:1);
+    const want=Math.random()<clamp(pm,0,.8);
+    let keep=null;
+    for(let i=0;i<60;i++){
+      const ax=shotAim(p,h,c,tier,false,side,hiArc);
+      /* later tries are wilder (wider aim, more sideways), so there is always some rim-touching miss to pick when the roll says miss */
+      const wild=1+clamp((i-12)/24,0,1)*.9;
+      /* a hand in the face shortens the shot: the miss leaves a bit shy of where it was aimed */
+      const axx=h.x+(ax.x-h.x)*missMul(cp,false)*(1+(wild-1)*.35)+side*11*clamp((cp-.25)/.6,0,1);
+      /* the ball is a little off the line of the basket sideways, more when rushed or contested: it clips the rim off-centre */
+      const zz=gauss()*(tier==='yellow'?5:8)*(1+.8*cp)*(1+dist/600)*wild;
+      const ap=Math.max(20,Math.max(48,RIMY-118-dist*.02)+(Math.random()*12-6)-lerpK(LIFT_K,cp));
+      const v=arcVel(sx,sy,axx,ax.y,ap);
+      const vx=v.vx+gauss()*S,vy=v.vy+gauss()*S*.6;
+      const r=simShot(sx,sy,vx,vy,h,b.w,b.bbE,zz);
+      if(r.touched){
+        if(!keep)keep={vx,vy,z:zz};
+        if(r.made===want){keep={vx,vy,z:zz};break}
+      }
+    }
+    if(keep){b.vx=keep.vx;b.vy=keep.vy;b.z=keep.z;b.zT=keep.z}
+  }
+  /* a layup that is not green always touches the rim or the glass: candidates are run ahead with the same physics and one that touches something
+     and ends the way the roll said (c.lo) is thrown, so the make chance is unchanged and the misses are real rim-outs, not airballs */
+  if(c.layup&&!sure){
+    const want=c.lo==='in';let keep=null;
+    for(let i=0;i<90&&!(keep&&keep.ok);i++){
+      const wild=1+Math.min(i,30)/30;
+      const zz=(b.z||0)+gauss()*4*wild;
+      let vx=av.vx+(i?gauss()*S*.5*wild:0),vy=av.vy+(i?gauss()*S*.3*wild:0);
+      /* if the first tries find nothing, fresh aims at the glass and the near and far iron are tried with a few different arcs, so a miss is always a real rim or backboard bounce, never an airball */
+      if(i>=30){const q=shotAim(p,h,{layup:true,lo:c.lo,sgn:c.sgn},'yellow',false,side,hiArc),ap=Math.max(20,Math.min(apexY,RIMY-40)-Math.random()*60),v=arcVel(sx,sy,q.x+gauss()*4,q.y,ap);vx=v.vx+gauss()*S*.3;vy=v.vy+gauss()*S*.2}
+      const r=simShot(sx,sy,vx,vy,h,b.w,b.bbE,zz);
+      if(r.touched||r.board){
+        const ok=r.made===want;
+        if(!keep||(ok&&!keep.ok))keep={vx,vy,z:zz,ok};
+      }
+    }
+    if(keep){b.vx=keep.vx;b.vy=keep.vy;b.z=keep.z;b.zT=keep.z}
+  }
+  /* full 3D: the ball leaves on the shooter's line and drifts sideways (in depth) so that it arrives at the rim that far off-centre */
+  {const T=rimTime(sy,b.vy);b.vz=(b.zT||0)/T;b.z=0}
+  b.state='air';b.owner=null;b.acc=0;
   b.rimE=null;
-  b.shot={by:p,pts,tier,outcome:c.lo,cover:1-t.cm,scored:false,t:0,brick:false,step:p.step>0,air:tier==='red',open:t.cm>=.95,sure,ft:!!(st.ft&&st.ft.p===p),layup:!!c.layup,hits:0,hitsMax:c.layup?1+Math.floor(Math.random()*3):0,lastHit:-9};b.noPick={p,t:.4};
+  b.shot={rp:ankleShotFlag(p),by:p,pts,tier,outcome:c.lo,cover:1-t.cm,scored:false,t:0,brick:false,step:p.step>0,air:tier==='red',open:t.cm>=.95,sure,ft:!!(st.ft&&st.ft.p===p),layup:!!c.layup,hits:0,hitsMax:c.layup?1+Math.floor(Math.random()*3):0,lastHit:-9};b.noPick={p,t:.4};
+  {const hb=handBox(o);p.handOn=Math.hypot(sx-hb.x,sy-hb.y)<hb.r+R+14}
   p.has=false;
   const kept=!!p.stepShot;p.stepShot=false;
   /* a shot off a step through gets its own release by where it is taken from: paint or early mid-range (within 200px of the hoop) is an underhand flick, deeper is the ball held high */
@@ -1640,20 +1972,33 @@ function launch(p,c){
 /* The off-the-backboard dunk is solved before the ball is thrown. The body's jump path is fixed (it is a pure function of the dunk clock), and the ball's flight uses the
    game's own motion (hoopContact, same substeps as simLaunch). For a grid of throw times and glass heights this runs the ball forward, samples the dunker's hand on his jump path
    and finds the throw where the falling ball meets the hand while it is still rising. Returns {T,y1,te,dd} or null. */
+/* where the dunker's body is at fraction s of a dunk. The off-the-backboard dunk stays on the floor for its first part, then leaves it */
+function dunkBody(d,s){
+  const e=s*s*(3-2*s),x=d.sx+(d.tx-d.sx)*e;
+  if(d.style==='backboard'){
+    /* a short run-up (under a third of the distance), then the rest of the way is covered in the leap itself */
+    const sj=clamp((s-BBW)/(1-BBW),0,1),ej=sj*sj*(3-2*sj),eyj=d.long?1-(1-sj)*(1-sj):ej;
+    const xr=d.sx+(d.tx-d.sx)*(s<BBW?.3*s/BBW:.3+.7*(1.5*sj-.5*sj*sj));
+    return {x:xr,y:d.sy+(d.ty-d.sy)*eyj-Math.sin(Math.PI*sj)*((d.long?30:14)+34*(d.pk||0))};
+  }
+  const ey=d.long?1-(1-s)*(1-s):e;
+  return {x,y:d.sy+(d.ty-d.sy)*ey-Math.sin(Math.PI*s)*((d.long?30:14)+34*(d.pk||0))};
+}
 function backboardPlan(p,d,hoop,hand0){
   const x1=hoop.bx-hoop.s*(R-8),dtf=1/60,ds=dtf/SUB,t0=d.t;
   const handAt=sv=>{
-    const sx=p.x,sy=p.y,sh=p.has,st0=d.t,q=Math.min(1,sv),e=q*q*(3-2*q),ey=d.long?1-(1-q)*(1-q):e;
-    p.x=d.sx+(d.tx-d.sx)*e;p.y=d.sy+(d.ty-d.sy)*ey-Math.sin(Math.PI*q)*((d.long?30:14)+34*(d.pk||0));p.has=false;d.t=q*d.dur;
+    const sx=p.x,sy=p.y,sh=p.has,st0=d.t,q=Math.min(1,sv),bp=dunkBody(d,q);
+    p.x=bp.x;p.y=bp.y;p.has=false;d.t=q*d.dur;
     const r=handPos(p);p.x=sx;p.y=sy;p.has=sh;d.t=st0;return r;
   };
   let best=null;
-  for(let T=.30;T<=.66;T+=.02)for(let k=0;k<6;k++){
+  for(let T=.20;T<=.54;T+=.02)for(let k=0;k<6;k++){
     const y1=RIMY-70+k*8,b={x:hand0.x,y:hand0.y,vx:(x1-hand0.x)/T,vy:(y1-hand0.y-.5*G*T*T)/T,w:0};
-    let te=0,nextF=dtf,apex=1e9,hit=null;
+    let te=0,nextF=dtf,apex=1e9,hit=null,rimT=false,bbT=false;
     while(te<1.3){
-      b.vy+=G*ds;b.x+=b.vx*ds;b.y+=b.vy*ds;hoopContact(b,hoop);te+=ds;
+      b.vy+=G*ds;b.x+=b.vx*ds;b.y+=b.vy*ds;{const hc=hoopContact(b,hoop,{});if(hc.rim>0)rimT=true;if(hc.bb>0)bbT=true}te+=ds;
       apex=Math.min(apex,b.y);
+      if(rimT)break;   /* a throw that touches the iron is no good: only a clean bounce off the glass counts */
       if(te>=nextF){
         nextF+=dtf;
         const sv=(t0+te)/d.dur;
@@ -1664,17 +2009,21 @@ function backboardPlan(p,d,hoop,hand0){
       }
       if(b.y>FLOOR)break;
     }
-    if(hit){const score=hit.dd+.2*Math.max(0,103-apex);if(!best||score<best.score)best={score,T,y1,te:hit.te,dd:hit.dd}}
+    if(hit&&bbT&&!rimT){const score=hit.dd+.2*Math.max(0,103-apex);if(!best||score<best.score)best={score,T,y1,te:hit.te,dd:hit.dd}}
   }
   return best;
 }
 function startDunk(p,h,style,long,miss){
-  p.meter=null;p.face=p.ad;p.stat.fga++;
-  const spec=DUNKS[style],o=st.p[1-p.idx],tx=h.x-p.ad*44;
+  p.meter=null;p.face=p.ad;p.faceHold=9;p.stat.fga++;
+  const o=st.p[1-p.idx],tx=h.x-p.ad*44;
+  /* off balance (just landed, just knocked, or a defender right in his path): a weaker one-handed finish instead of the full dunk */
+  {const hit=p.rx&&p.rx.t<p.rx.d,rec=(p.land||0)>.04,ctr=Math.abs(o.x-p.x)<85&&(o.x-p.x)*p.ad>0&&o.y<FLOOR-30;
+   if(style!=='backboard'&&((hit?.6:0)+(rec?.4:0)+(ctr?.3:0)>=.5))style='onehand'}
+  const spec=DUNKS[style];
   /* if a defender jumps in front of the dunker, this roll decides whether he gets posterized (see stepDunk) */
-  p.dunking={t:0,dur:long?spec.dur*1.25:spec.dur,sx:p.x,sy:p.y,tx,ty:RIMY+86,style,long,poster:false,roll:Math.random()<.8,miss:!!miss,hang:true,slam:Math.random()<.5?'windmill':'twohand'};
+  p.dunking={t:0,dur:long?spec.dur*1.25:spec.dur,sx:p.x,sy:style==='backboard'?FLOOR:p.y,tx,ty:RIMY+86,style,long,poster:false,roll:Math.random()<.8,miss:!!miss,hang:true,slam:Math.random()<.5?'windmill':'twohand'};
   msg('DUNK',p.x,p.y-120,'#ffb347');
-  announce(p,style,true);
+  if(style!=='onehand')announce(p,style,true);
 }
 function stepDunk(p,o,dt){
   const d=p.dunking;d.t+=dt*(d.slowT>0?.6:1);if(d.slowT>0)d.slowT-=dt;
@@ -1683,7 +2032,7 @@ function stepDunk(p,o,dt){
      with the normal physics, and the dunker jumps to catch it on its way back and slams it (windmill or two-hand) */
   if(d.style==='backboard'&&!d.poster){
     const hoop=hoops[p.atk],b=st.ball;
-    if(!d.thrown&&s>=.12&&p.has){
+    if(!d.thrown&&s>=BBW*.35&&p.has){
       d.thrown=true;p.has=false;
       const hand=handPos(p),x1=hoop.bx-hoop.s*(R-8);
       /* solve the throw so the ball comes back to the hand on his jump path (see backboardPlan); a flat throw is the fallback */
@@ -1701,51 +2050,69 @@ function stepDunk(p,o,dt){
       if((d.back&&dist<10)||(d.catchAt!=null&&d.t>=d.catchAt)||s>=.97){d.caught=true;b.state='held';b.owner=p;b.vx=0;b.vy=0;p.has=true;b.noPick=null}
     }
   }
-  /* a defender guarding the paint between the dunker and the hoop makes it a poster attempt, decided once:
-     standing if he is on the floor, jumping if he is in the air contesting. The odds come from the stats (see posterOdds) */
-  if(d.ptype===undefined&&s>=.3&&!o.fall&&!o.dunking&&d.style!=='backboard'){
-    const front=(o.x-p.x)*p.ad>-8&&(d.tx-o.x)*p.ad>-70&&Math.abs(o.x-p.x)<150;
-    d.ptype=front?(o.y<FLOOR-22?'jump':'stand'):null;
-    if(front)d.pOK=Math.random()<posterOdds(p,o,d.ptype);
+  /* a real block: the defender's hand has to meet the ball in the dunker's hand. A much stronger dunker can sometimes hold on through it; if he does, the finish is harder */
+  if(!d.hit&&!d.foul&&!d.blkDone&&s>=.2&&s<.97&&o.y<FLOOR-10&&!o.fall&&!o.dunking&&(d.style!=='backboard'||d.caught)){
+    const hp=handPos(p),hb=handBox(o,true);
+    let touch=false;
+    for(const q of hb.pts){if(Math.hypot(hp.x-q.x,hp.y-q.y)<(q.tip?q.r+R*.9:q.r*.8+R*.7)){touch=true;break}}
+    if(touch){
+      d.blkDone=true;
+      const strEdge=.6*Math.max(0,(p.ch.strK||0)-(o.ch.strK||0));
+      if(Math.random()<strEdge){
+        d.powered=true;o.rx={t:0,d:.5,m:.9,dir:p.ad};p.rx={t:0,d:.4,m:.4,dir:-p.ad};
+        sfxBump(.9);st.hitstop=Math.max(st.hitstop||0,.05);burstBlock(hp.x,hp.y,false);
+      }else{
+        const b=st.ball;p.dunking=null;p.has=false;p.afterDunk=true;p.vx=0;p.vy=0;
+        b.x=hp.x;b.y=hp.y;
+        blockBall(o,p,'REJECTED!',o.x+o.face*6,o.y-100);return;
+      }
+    }
   }
-  /* contact: the moment the bodies touch. The dunker slows a little as he powers through, passing his forward speed to the defender */
+  /* contact: the moment the bodies touch, with the defender in front of the dunker between him and the rim. A defender who is in the air, close and in front when they meet is a poster
+     if the dunk goes in. Anyone else the dunker drives through: the arm is shoved aside, he recoils, and hard contact can draw a foul */
   const touchX=12*(p.ch.sc||1)+12*(o.ch.sc||1)+3;
-  if(d.ptype&&!d.contact&&!o.fall&&Math.abs(o.x-p.x)<touchX&&Math.abs(o.y-p.y)<70){
+  const front=(o.x-p.x)*p.ad>-8&&(d.tx-o.x)*p.ad>-70&&Math.abs(o.x-p.x)<150;
+  if(!d.contact&&s>=.3&&front&&d.style!=='backboard'&&!o.fall&&!o.dunking&&Math.abs(o.x-p.x)<touchX&&Math.abs(o.y-p.y)<70){
     d.contact=true;d.slowT=.28;
-    if(d.pOK){
-      d.hit=true;startFall(o,p,d.ptype);
+    const jump=o.y<FLOOR-22;d.ptype=jump?'jump':'stand';
+    if(jump&&!d.miss){
+      d.poster=true;d.hit=true;startFall(o,p,'jump');
       st.hitstop=.06;st.shake=Math.max(st.shake,.6);sfxSlam();
       msg('POSTER!',p.x+p.face*30,p.y-130,'#ffd34d');
+    }else{
+      d.through=true;o.rx={t:0,d:.5,m:.9,dir:p.ad};p.rx={t:0,d:.4,m:.4,dir:-p.ad};
+      sfxBump(.8);st.hitstop=Math.max(st.hitstop||0,.04);burstBlock(o.x+p.ad*-8,o.y-95,false);
+      /* rare, and only for clearly hard contact: how fast the two bodies close on each other decides it */
+      if(foulsOn&&!d.powered){
+        const spd=Math.abs(dunkBody(d,Math.min(1,s+.03)).x-dunkBody(d,s).x)/(.03*d.dur),rel=spd+Math.max(0,-o.vx*p.ad),hard=clamp((rel-170)/330,0,1);
+        if(Math.random()<.16*hard*hard*(jump?1.2:1)){d.foul=true;sfxWhistle();msg('FOUL',p.x,p.y-120,'#ffd166');tkGain(o,'foul')}
+      }
     }
   }
   if(d.poster)d.pk=Math.min(1,(d.pk||0)+dt*6);
-  p.x=d.sx+(d.tx-d.sx)*e;
   /* a long dunk leaves the floor fast and slows as it reaches the top, like a real jump, instead of hanging there */
-  const ey=d.long?1-(1-s)*(1-s):e;
-  p.y=d.sy+(d.ty-d.sy)*ey-Math.sin(Math.PI*s)*((d.long?30:14)+34*(d.pk||0));
+  {const bp=dunkBody(d,s);p.x=bp.x;p.y=bp.y}
   p.vx=0;p.vy=0;
   if(s<1)return;
   p.dunking=null;p.has=false;p.afterDunk=true;
   const b=st.ball,h=hoops[p.atk];
-  const strEdge=.6*Math.max(0,(p.ch.strK||0)-(o.ch.strK||0));  /* stronger dunker: the rejection can be powered through */
-  const rejectable=!d.hit&&o.y<FLOOR-40&&Math.abs(o.x-d.tx)<o.ch.reach+T(o,'reach',0)+34&&Math.random()>=strEdge;
-  if(rejectable){
-    b.x=p.x+p.face*14;b.y=p.y-70;
-    blockBall(o,p,'REJECTED!',o.x+o.face*6,o.y-100);return;
-  }
+  /* he leaves the rim carrying his momentum forward, and lands from it (see the landing) instead of dropping straight down */
+  p.vx=p.ad*(d.poster?120:70);
+  /* a dunk he had to power through a block to finish is harder to put down */
+  if(d.powered&&!d.miss&&Math.random()<.35)d.miss=true;
   /* an untimed dunk (long or short): the ball drops onto the near rim and bounces out on normal ball physics (no forced knock-back) */
   if(d.miss){
     /* the ball is still at hand height just above the near rim, slammed down off the dunk, so it hits the front of the rim and bounces back out (rimCollide pushes it off the outside) */
     b.state='air';b.owner=null;b.x=h.x-p.ad*(RIMH+4);b.y=RIMY-18;b.vx=-p.ad*20;b.vy=260;b.rimE=1;
-    b.shot={by:p,pts:2,tier:'orange',outcome:'out',natural:true,cover:0,scored:false,t:0,brick:false,step:false,air:false,open:false,sure:false,ft:false,layup:false,hits:0,hitsMax:0,lastHit:-9};
+    b.shot={by:p,pts:2,tier:'orange',outcome:'out',natural:true,cover:0,scored:false,t:0,brick:false,step:false,air:false,open:false,sure:false,ft:false,layup:false,hits:0,hitsMax:0,lastHit:-9,foul:!!d.foul,foulCk:!!d.foul};
     b.noPick={p,t:.5};p.hang=.6;return;
   }
   /* every dunk, long or close, drops straight through the middle of the rim with no arc, so nothing bounces off the front rim */
   b.state='air';b.owner=null;b.x=h.x-p.ad*4;b.y=RIMY-14;b.vx=0;b.vy=d.poster?420:260;
-  b.shot={by:p,pts:2,sup:false,scored:false,t:0,dunk:true,long:d.long,poster:!!d.poster,open:Math.abs(o.x-p.x)>110};b.noPick={p,t:.5};
+  b.shot={rp:ankleShotFlag(p),by:p,pts:2,sup:false,scored:false,t:0,dunk:true,long:d.long,poster:!!d.poster,open:Math.abs(o.x-p.x)>110,foul:!!d.foul,foulCk:!!d.foul};b.noPick={p,t:.5};
   if(d.poster){
     st.flash=1;st.shake=.5;announce(p,'poster');
-    p.anim={n:Math.random()<.5?'chestpound':'flex',t:0,d:1};
+    p.postAnim=Math.random()<.5?'chestpound':'flex';
   }else p.hang=.6;
 }
 /* poster odds from the existing stats: athleticism is the jump rating, height is the body scale, and defense is the steal and block ratings.
@@ -1777,7 +2144,7 @@ function startFall(o,by,kind){
   o.fall={t:0,land:0,al:0,kind:kind||null,bd:by.ad,rec:1.85};
   /* a standing poster has nothing to land from, so the fall starts on the floor */
   if(kind==='stand'||kind==='ankle')o.fall.land=.0001;
-  o.face=-by.ad;o.vx=by.ad*25;o.meter=null;o.pend=null;o.anim=null;o.dash=0;o.bit=false;o.stun=.5;
+  o.face=-by.ad;o.vx=by.ad*(kind==='jump'?130:25);if(kind==='jump')o.vy=Math.min(o.vy||0,-170);o.meter=null;o.pend=null;o.anim=null;o.dash=0;o.bit=false;o.stun=.5;
   sfx('block');
 }
 function fallPose(p){
@@ -1799,8 +2166,21 @@ function fallPose(p){
     const legs=[mix(mix(mix(5,12,a),14,b),5,up),-(5*a*(1-b))*(1-up)-(3*b*(1-up)),mix(mix(mix(-5,-3,a),-10,b),-5,up),-(2*b*(1-up))];
     return{lean,a1,a2,legs,hip:(5*a+17*b)*(1-up),dx:(F.face0||p.face)*10*a*(1-up),dy:0};
   }
-  if(F.kind==='stand'||F.kind==='jump'){
-    const t=F.t,bk=F.bd||1,T=F.kind==='jump'?.5:.42;
+  if(F.kind==='jump'){
+    /* dunked on in the air: he is driven back and his body folds backward while still off the floor, arms thrown up, knees pulled up. He only lands on his back
+       (already tipped over) and lies there a moment before getting up */
+    const bk=F.bd||1,airLean=t=>1.15*sm(clamp(t/.26,0,1))+.1*sm(clamp((t-.26)/.3,0,1));
+    if(!F.land){
+      const t=F.t,a=sm(clamp(t/.26,0,1)),fl=Math.sin(t*22)*.2*(1-.5*a);
+      return{lean:airLean(t),a1:2.0+.6*a+fl,a2:1.6+.6*a-fl,legs:[8+4*a,-14-8*a,-6-4*a,-10-6*a],dx:bk*8*a,dy:-3*a};
+    }
+    const u=F.t-F.land,l0=airLean(F.land),down=sm(clamp(u/.14,0,1)),rise=sm(clamp((u-.85)/.8,0,1));
+    const lean=(l0+(1.5-l0)*down)*(1-rise),pl=planted(f,lean,mix(10,5,rise));
+    const air=[12,-22,-10,-16],legs=air.map((v,i)=>mix(mix(v,pl[i],down),[5,0,-5,0][i],rise));
+    return{lean,a1:mix(mix(2.6,1.9,down),-.45,rise),a2:mix(mix(2.2,1.2,down),-1.3,rise),legs,hip:9*Math.sin(Math.PI*rise),dx:bk*8*(1-rise)*(1-.3*down),dy:-3*(1-down)};
+  }
+  if(F.kind==='stand'){
+    const t=F.t,bk=F.bd||1,T=.42;
     const fall=clamp(t/T,0,1)**2;                 /* accelerates like a body under gravity */
     const rise=sm(clamp((t-.95)/.9,0,1));         /* lies about half a second, then gets up */
     const lean=1.5*fall*(1-rise);
@@ -1818,7 +2198,7 @@ function handPos(p,noPose){
 function handPosR(p,noPose){
   const f=p.face,sx=p.x,sy=p.y-58;
   const pz=noPose?null:getPose(p);
-  if(pz&&pz.a1!==undefined){
+  if(pz&&pz.a1!==undefined&&!pz.cos){
     const k=pz.sx!==undefined?pz.sx:1;
     return {x:sx+(pz.dx||0)+k*f*Math.cos(pz.a1)*34,y:sy+(pz.dy||0)+2-Math.sin(pz.a1)*34};
   }
@@ -1839,20 +2219,27 @@ function handBox(o,forBlock){
   /* the block hitbox follows the rendered arm: the hand, and a point mid-forearm between the shoulder and the hand */
   const hp=handPos(o),shx=o.x,shy=o.y-58*sc,r=(9+arm*.14)*BLOCK_HAND_SCALE;
   const mid={x:(shx+hp.x)/2,y:(shy+hp.y)/2,r:r*.8};
-  return {x:hp.x,y:hp.y,r,arm,pts:[mid,{x:hp.x,y:hp.y,r}]};
+  /* the fingers: three tips fanned out past the palm along the line of the forearm. The palm and forearm are the fat circles; the tips are small, so a ball that only
+     catches them glances off at an angle instead of being smacked flat */
+  const ang=Math.atan2(hp.y-mid.y,hp.x-mid.x),fl=(13+arm*.16)*sc,tips=[];
+  for(const da of [-.55,0,.55]){const a=ang+da;tips.push({x:hp.x+Math.cos(a)*fl,y:hp.y+Math.sin(a)*fl,r:3.6,tip:true})}
+  return {x:hp.x,y:hp.y,r,arm,pts:[mid,{x:hp.x,y:hp.y,r},...tips]};
 }
 function blockBall(o,sh,label,cx,cy,bull){
-  const b=st.ball;
+  const b=st.ball;st.lastHolder=o;
   /* a foul called on this shot still counts: the free throws are queued before the shot is cleared */
   const fs=b.shot;
   if(fs&&fs.foul&&!fs.ft&&!fs.scored&&!st.ftPending&&!st.redo){if(st.pickup)st.redo=sh;else st.ftPending={p:sh,n:fs.pts===3?3:2};st.phase='goal';st.pt=1.2}
-  st.missBy=sh;st.blocked=true;b.shot=null;tkGain(sh,'miss');
+  st.missBy=sh;st.blocked=true;b.shot=null;
+  const fouledBlk=!!(fs&&fs.foul&&!fs.ft);   /* a block with a foul on the shot isn't a miss either */
+  if(!fouledBlk){tkGain(sh,'miss');tkGain(sh,'air')}   /* getting blocked is a miss plus the airball amount */
   /* a block is one miss before the snowflake shows, and two parts once it is showing */
-  if(!(fs&&fs.ft))frostMiss(sh,(sh.frost||0)>=1?2:1);
+  if(fouledBlk)sh.stat.fga--;
+  else if(!(fs&&fs.ft)){frostMiss(sh,(sh.frost||0)>=1?2:1);if(jumpShot(fs))sh.streak=0}
   o.stat.blk++;tkGain(o,'blk');
   /* an ultra-rare snatch: a bullseye hit near the top of the jump, about 8% (a little more for elite blockers). The ball goes straight into his hands */
   if(bull){
-    const pr=.08+.05*clamp(((o.ch.blkW||.3)-.3)/.4,0,1)+.03*clamp(T(o,'blk',0)/.25,0,1);
+    const pr=.12+.05*clamp(((o.ch.blkW||.3)-.3)/.4,0,1)+.03*clamp(T(o,'blk',0)/.25,0,1);
     if(Math.random()<pr){
       const hb=handBox(o,true);b.x=hb.x;b.y=hb.y;b.vx=0;b.vy=0;
       give(o);
@@ -1867,8 +2254,8 @@ function blockBall(o,sh,label,cx,cy,bull){
   let nx=b.x-cx,ny=b.y-cy;const d=Math.hypot(nx,ny)||1;nx/=d;ny/=d;
   const hvx=o.vx,hvy=o.vy;
   let rx=b.vx-hvx,ry=b.vy-hvy;
-  const vn=rx*nx+ry*ny;
-  if(vn<0){const e=.55;rx-=(1+e)*vn*nx;ry-=(1+e)*vn*ny}
+  /* in the hand's own frame the ball bounces with friction: a fingertip glance spins it and sends it off at an angle, a flat palm kills it */
+  b.vx=rx;b.vy=ry;b.vz=0;bounce(b,nx,ny,0,.55,.7);rx=b.vx;ry=b.vy;
   b.vx=rx+hvx;b.vy=ry+hvy;
   /* a block sends the ball outward and down, never back up */
   if(b.vy<-40)b.vy=-b.vy*.4;
@@ -1892,7 +2279,7 @@ function touchRim(speed,board){
   if(s&&board)s.boardHit=true;
   if(s&&s.brick&&!s.kicked){
     /* a brick: the ball clanks off the rim or board and is thrown back toward the shooter */
-    s.kicked=true;s.noscore=true;tkGain(s.by,'miss');s.clankDone=true;
+    s.kicked=true;s.noscore=true;missPenalty(s);s.clankDone=true;
     b.vx=-s.by.ad*(150+Math.random()*100);b.vy=-(260+Math.random()*140);
   }
   if(b.state==='air')b.state='loose';
@@ -1902,26 +2289,84 @@ function touchRim(speed,board){
    Sub-stepped and deterministic: no mid-air steering. A shot's path comes only from its launch velocity, and bounces off the
    backboard and the two rim circles are real vector reflections with restitution, tangential friction and spin. */
 const SUB=8,BB_E=.65,LAYUP_BB_E=.35,RIM_E=.55,RIM_RAD=2;
-/* one rim circle: returns the approach speed when the ball hits it, else 0 */
-function rimCollide(b,cx,cy){
-  const dx=b.x-cx,dy=b.y-cy,d=Math.hypot(dx,dy),min=R+RIM_RAD;
-  if(d>=min||d<=0)return 0;
-  const nx=dx/d,ny=dy/d;
-  b.x=cx+nx*min;b.y=cy+ny*min;
-  const vn=b.vx*nx+b.vy*ny;
-  if(vn>=0)return 0;
-  /* tangential friction on the bounce, plus the spin grabbing the rim (backspin or topspin) */
-  const tx=-ny,ty=nx,vt=b.vx*tx+b.vy*ty,vt2=vt*.75+(b.w||0)*40;
-  const e=b.rimE||RIM_E;b.vx=-e*vn*nx+vt2*tx;b.vy=-e*vn*ny+vt2*ty;
-  b.w=(b.w||0)*.85;
+/* Spin, in rad/s about the screen axis: positive turns the ball clockwise on screen. A jumper carries backspin, so for a ball travelling right it is negative. */
+const SPIN=14,MU_RIM=.5,MU_BB=.4;
+/* Magnus force: a spinning ball curves toward the side that is turning into the airflow. Backspin gives a little lift (it hangs a touch longer and
+   lands softer), topspin dips. The spin also bleeds off very slowly. */
+const MAG=.0069;
+function capSpeed(b){const g=Math.hypot(b.vx,b.vy);if(g>900){b.vx*=900/g;b.vy*=900/g}}
+function magnus(b,dt){
+  const w=b.w;if(!w)return;
+  const ax=-MAG*w*b.vy,ay=MAG*w*b.vx;
+  b.vx+=ax*dt;b.vy+=ay*dt;b.w=w*Math.exp(-.15*dt);
+}
+/* One bounce in 3D (x, y, and z across the rim, which the screen doesn't show). n is the unit normal pointing at the ball.
+   The normal impulse uses the restitution e. The contact point on the ball moves with the spin (v + w x r), and friction acts on that
+   sliding speed: it can only push as hard as mu times the normal impulse, and it turns the spin too (a hollow ball: I = 2/3 m R^2).
+   So backspin kills forward speed and softens a bounce, topspin kicks the ball on, and a skidding ball starts to roll. Returns the approach speed. */
+function bounce(b,nx,ny,nz,e,mu,ux,uy){
+  /* the surface may be moving (a flexing rim or board): the bounce happens in its frame */
+  ux=ux||0;uy=uy||0;b.vx-=ux;b.vy-=uy;b.lastJ=0;
+  const vz=b.vz||0,w=b.w||0;
+  const vn=b.vx*nx+b.vy*ny+vz*nz;
+  if(vn>=0){b.vx+=ux;b.vy+=uy;return 0}
+  const cx=b.vx+w*R*ny,cy=b.vy-w*R*nx,cz=vz;
+  const cn=cx*nx+cy*ny+cz*nz;
+  const tx=cx-cn*nx,ty=cy-cn*ny,tz=cz-cn*nz,ts=Math.hypot(tx,ty,tz);
+  b.sq=Math.max(b.sq||0,clamp(-vn/1500,0,.2));b.sqa=Math.atan2(ny,nx);   /* the ball flattens against what it hit */
+  const jn=-(1+e)*vn;b.lastJ=jn;
+  b.vx+=jn*nx;b.vy+=jn*ny;b.vz=vz+jn*nz;
+  if(ts>1e-6){
+    const jt=Math.min(ts/2.5,mu*jn),Jx=-jt*tx/ts,Jy=-jt*ty/ts,Jz=-jt*tz/ts;
+    b.vx+=Jx;b.vy+=Jy;b.vz+=Jz;
+    b.w=clamp(w-(nx*Jy-ny*Jx)/(.667*R),-70,70);
+  }
+  b.vx+=ux;b.vy+=uy;
   return -vn;
 }
-/* the backboard and both rim circles of one hoop. Pure motion: no sound, no scoring */
-function hoopContact(b,h){
-  let bb=0,rim=0;
-  if(h.s===1&&b.x+R>h.bx&&b.vx>0){const ia=b.vx;b.x=h.bx-R;b.vx=-b.vx*(b.bbE||BB_E);b.vy=b.vy*.94+(b.w||0)*25;bb=ia}
-  if(h.s===-1&&b.x-R<h.bx&&b.vx<0){const ia=-b.vx;b.x=h.bx+R;b.vx=-b.vx*(b.bbE||BB_E);b.vy=b.vy*.94+(b.w||0)*25;bb=ia}
-  for(const sx of [-1,1]){const v=rimCollide(b,h.x+sx*RIMH,RIMY);if(v>rim)rim=v}
+/* The rim is one circle (a torus) in 3D, so the ball can clip it off-centre: the nearest point on the circle to the ball is found and the
+   bounce is along the line between them. A heavy hit is less bouncy, and a slow one doesn't bounce at all, so the ball rolls along the iron. */
+/* The rim and the backboard are springs. The rim is hinged at the board, so its front end gives most; a hit pushes it and it rings a few times.
+   The ball bounces off the moving surface and pushes it back (momentum), so a hard hit really does sink energy into the rim. */
+const RIM_K=380,RIM_C=5,RIM_MU=.1,BRD_K=420,BRD_C=6,BRD_MU=.1,FS0=1/60/SUB;
+function rimTorus(b,h,rs){
+  const dx=b.x-h.x,z=b.z||0,rho=Math.hypot(dx,z);
+  if(rho<1e-6)return 0;
+  const px=h.x+RIMH*dx/rho,pz=RIMH*z/rho;
+  /* how far toward the front of the rim this point is (1 at the front, 0 at the board end): the dip follows it */
+  const fr=clamp(.5*(1-h.s*(px-h.x)/RIMH),0,1),fk=.25+1.05*fr,cy=RIMY+(rs.rOff||0)*fk;
+  const ex=b.x-px,ey=b.y-cy,ez=z-pz,d=Math.hypot(ex,ey,ez),min=R+RIM_RAD;
+  if(d>=min||d<=0)return 0;
+  const nx=ex/d,ny=ey/d,nz=ez/d;
+  b.x=px+nx*min;b.y=cy+ny*min;b.z=pz+nz*min;
+  const uy=(rs.rV||0)*fk;
+  const vn=-(b.vx*nx+(b.vy-uy)*ny+(b.vz||0)*nz);
+  /* the rim flexes: a hard hit sinks energy into it and rebounds dead, a soft one hardly gives */
+  const e=b.rimE||(vn<25?0:clamp(.68-vn/1700,.4,.68));
+  const v=bounce(b,nx,ny,nz,e,MU_RIM,0,uy);
+  if(!perf)rs.rV=(rs.rV||0)-b.lastJ*ny*fk*RIM_MU;
+  return v;
+}
+/* the backboard and the rim of one hoop. Pure motion: no sound, no scoring. rs is the state of the springs (the hoop itself, or a copy for a look-ahead) */
+function hoopContact(b,h,rs){
+  rs=rs||h;let bb=0,rim=0;
+  if(!perf){
+    rs.rV=(rs.rV||0)+(-RIM_K*(rs.rOff||0)-RIM_C*(rs.rV||0))*FS0;rs.rOff=clamp((rs.rOff||0)+rs.rV*FS0,-6,7);
+    rs.bV=(rs.bV||0)+(-BRD_K*(rs.bOff||0)-BRD_C*(rs.bV||0))*FS0;rs.bOff=clamp((rs.bOff||0)+rs.bV*FS0,-5,5);
+  }
+  /* under the net the ball is out of the sideways world: z only matters up at the rim */
+  if(b.y>RIMY+60){b.z=0;b.vz=0}
+  /* the glass is only where it is drawn: from 78px above the rim to 28px below it. A ball that is higher than that sails over the top of the board */
+  const onBoard=b.y>RIMY-78-2&&b.y<RIMY+28+R*.6;
+  const fx=h.bx+(rs.bOff||0),bvx=rs.bV||0;
+  if(onBoard&&h.s===1&&b.x+R>fx&&b.vx-bvx>0){b.x=fx-R;bb=bounce(b,-1,0,0,b.bbE||BB_E,MU_BB,bvx,0);if(!perf)rs.bV+=h.s*b.lastJ*BRD_MU}
+  if(onBoard&&h.s===-1&&b.x-R<fx&&b.vx-bvx<0){b.x=fx+R;bb=bounce(b,1,0,0,b.bbE||BB_E,MU_BB,bvx,0);if(!perf)rs.bV+=h.s*b.lastJ*BRD_MU}
+  /* the edges of the glass: the ball clips the rounded corners of the frame (top and bottom, front and back face) like a rim circle */
+  if(!bb)for(const cy of [RIMY-78,RIMY+28])for(const cx of [fx,fx+h.s*6]){
+    const ex=b.x-cx,ey=b.y-cy,d=Math.hypot(ex,ey),min=R+2.5;
+    if(d<min&&d>0){const nx=ex/d,ny=ey/d;if(b.vx*nx+b.vy*ny<0){b.x=cx+nx*min;b.y=cy+ny*min;bb=bounce(b,nx,ny,0,b.bbE||BB_E,MU_BB);break}}
+  }
+  rim=rimTorus(b,h,rs);
   return {bb,rim};
 }
 /* launch velocity from an apex: vy is set so the ball peaks at apexY, then the flight time down to the target height follows, and vx covers the distance in that time */
@@ -1931,54 +2376,95 @@ function arcVel(sx,sy,ax,ay,apexY){
   return {vx:(ax-sx)/T,vy,T};
 }
 /* runs the same motion on a copy of the ball, to solve layup banks. Returns the x offset from the rim center where it crosses the rim, or null */
-function simLaunch(sx,sy,vx,vy,h,w,bbE){
-  const b={x:sx,y:sy,vx,vy,w,bbE};const dt=1/60/SUB;
+function simLaunch(sx,sy,vx,vy,h,w,bbE,free){
+  const b={x:sx,y:sy,vx,vy,w,bbE,z:0,vz:0},rs={rOff:h.rOff||0,rV:h.rV||0,bOff:h.bOff||0,bV:h.bV||0};const dt=1/60/SUB;
   for(let i=0;i<60*4*SUB;i++){
     const py=b.y;
-    b.vy+=G*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;
-    hoopContact(b,h);
+    b.vy+=G*dt;magnus(b,dt);capSpeed(b);b.x+=b.vx*dt;b.y+=b.vy*dt;
+    if(!free)hoopContact(b,h,rs);
     if(b.vy>0&&py<=RIMY&&b.y>RIMY)return b.x-h.x;
     if(b.y>FLOOR)return null;
   }
   return null;
 }
+/* runs a jumper forward on a copy of the ball: did it touch the rim, and did it drop through (the first downward crossing inside the rim counts, like the real scoring) */
+/* seconds for a ball leaving at height sy with vertical speed vy to come down to rim height */
+function rimTime(sy,vy){return Math.max(.2,(-vy+Math.sqrt(vy*vy+2*G*(RIMY-sy)))/G)}
+function simShot(sx,sy,vx,vy,h,w,bbE,z){
+  const b={x:sx,y:sy,vx,vy,w,bbE,z:0,vz:(z||0)/rimTime(sy,vy)},rs={rOff:h.rOff||0,rV:h.rV||0,bOff:h.bOff||0,bV:h.bV||0};const dt=1/60/SUB;let touched=false,board=false;
+  for(let i=0;i<60*5*SUB;i++){
+    const py=b.y;
+    b.vy+=G*dt;magnus(b,dt);capSpeed(b);b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
+    {const hc=hoopContact(b,h,rs);if(hc.rim>0)touched=true;if(hc.bb>0)board=true}
+    if(b.vy>0&&py<=RIMY&&b.y>RIMY&&Math.abs(b.x-h.x)<RIMH-R&&Math.hypot(b.x-h.x,b.z)<RIMH-1)return {touched,board,made:true};
+    if(b.y>FLOOR-R)break;
+  }
+  return {touched,board,made:false};
+}
 /* a green layup: find the glass point whose bounce drops the ball through the middle of the rim. Returns the aim, or null */
-function solveBank(sx,sy,h){
-  /* the target sits 18px above the rim against the inner face of the glass and the apex is 25px above it, so the ball is dropping as it kisses the glass */
+/* a green jumper has no error injected, so its aim is corrected for the spin: the flight is run ahead and the aim point nudged until it crosses the rim dead centre */
+function solveJump(sx,sy,h,w,bbE,ax,ay,apexY){
+  const tx=ax-h.x;let a=ax;
+  for(let i=0;i<5;i++){
+    const v=arcVel(sx,sy,a,ay,apexY),off=simLaunch(sx,sy,v.vx,v.vy,h,w,bbE,true);
+    if(off===null)break;
+    const err=off-tx;if(Math.abs(err)<.3)break;
+    a-=err;
+  }
+  return a;
+}
+function solveBank(sx,sy,h,w){
+  /* the target sits 18px above the rim against the inner face of the glass and the apex is 25px above it, so the ball is dropping as it kisses the glass.
+     From a spot where that arc clips the front iron, a higher apex (a steeper drop) is tried */
   const ay=RIMY-18;
-  const f=ax=>{const v=arcVel(sx,sy,ax,ay,ay-25);return simLaunch(sx,sy,v.vx,v.vy,h,-1,LAYUP_BB_E)};
-  const a0=h.bx+(h.x-h.bx)*.05,a1=h.x+60;
-  let prevA=a0,prevF=f(a0);
-  for(let i=1;i<=80;i++){
-    const a=a0+(a1-a0)*i/80,fa=f(a);
-    if(prevF!==null&&fa!==null&&prevF*fa<=0){
-      let lo=prevA,hi=a,flo=prevF;
-      for(let k=0;k<14;k++){const m=(lo+hi)/2,fm=f(m);if(fm===null)break;if(flo*fm<=0)hi=m;else{lo=m;flo=fm}}
-      return {x:(lo+hi)/2,y:ay};
+  for(const lift of [25,45,70]){
+    const f=ax=>{const v=arcVel(sx,sy,ax,ay,ay-lift);return simLaunch(sx,sy,v.vx,v.vy,h,w,LAYUP_BB_E)};
+    const a0=h.bx+(h.x-h.bx)*.05,a1=h.x+60;
+    let prevA=a0,prevF=f(a0);
+    for(let i=1;i<=80;i++){
+      const a=a0+(a1-a0)*i/80,fa=f(a);
+      if(prevF!==null&&fa!==null&&prevF*fa<=0){
+        let lo=prevA,hi=a,flo=prevF;
+        for(let k=0;k<14;k++){const m=(lo+hi)/2,fm=f(m);if(fm===null)break;if(flo*fm<=0)hi=m;else{lo=m;flo=fm}}
+        return {x:(lo+hi)/2,y:ay,lift};
+      }
+      prevA=a;prevF=fa;
     }
-    prevA=a;prevF=fa;
   }
   return null;
 }
 /* one physics step of the ball */
 function stepBall(dt,live){
   const b=st.ball,s=b.shot,py=b.y;
-  b.vy+=G*dt;
-  const gsp=Math.hypot(b.vx,b.vy);if(gsp>900){b.vx*=900/gsp;b.vy*=900/gsp}
-  b.x+=b.vx*dt;b.y+=b.vy*dt;
+  b.vy+=G*dt;magnus(b,dt);capSpeed(b);
+  b.x+=b.vx*dt;b.y+=b.vy*dt;b.z=(b.z||0)+(b.vz||0)*dt;
+  if(b.y>RIMY+70&&b.vz){b.vz*=Math.exp(-dt*2.5);if(Math.abs(b.z)>60)b.vz-=Math.sign(b.z)*400*dt}   /* off the rim and away from it, the sideways motion dies out */
   if(s)s.t+=dt;
+  b.ang=(b.ang||0)+(b.w||0)*dt;if(b.sq)b.sq*=Math.exp(-dt*30);
   if(b.x<R){b.x=R;b.vx=Math.abs(b.vx)*.6}
   if(b.x>W-R){b.x=W-R;b.vx=-Math.abs(b.vx)*.6}
+  /* the pole behind each backboard is solid: a ball under the board can't get past it, so it never ends up where nobody can reach it */
+  for(const h of hoops){
+    if(b.y<RIMY-36)continue;
+    const px=h.bx+h.s*16;
+    if(h.s===1&&b.x+R>px-4){b.x=px-4-R;if(b.vx>0)b.vx=-b.vx*.5}
+    else if(h.s===-1&&b.x-R<px+4){b.x=px+4+R;if(b.vx<0)b.vx=-b.vx*.5}
+  }
   const hs=s?hoops[s.by.atk]:null;
   for(const h of hoops){
+    if(b.oob){   /* gone behind the board: it keeps falling, can't touch the hoop or come back into play */
+      if(h===b.oob){const lim=h.bx+h.s*(6+R*.5);if(h.s*(b.x-lim)<0){b.x=lim;b.vx=Math.abs(b.vx)*.3*h.s}}
+      continue}
     const c=hoopContact(b,h);
-    if(!s&&c.bb>0){h.bV=(h.bV||0)+h.s*clamp(c.bb*.2,0,85);sfxImpact('board',c.bb)}
+    /* the net: a ball falling through it is slowed (about a third over its length) and drawn in toward the middle */
+    if(b.vy>0&&b.y>RIMY+4&&b.y<RIMY+NET_DEPTH+6&&Math.abs(b.x-h.x)<RIMH-R*.5){const sp=Math.hypot(b.vx,b.vy),nk=Math.exp(-dt*(1.2+sp*.0025));   /* the cords grip: harder on a fast ball, and a slow one is held and lowered */
+      b.vy*=nk;b.vx=b.vx*Math.exp(-dt*1.5)-(b.x-h.x)*6*dt;b.w=(b.w||0)*Math.exp(-dt*6)}
+    if(!s&&c.bb>0){sfxImpact('board',c.bb)}
     if(!s||h!==hs)continue;
-    /* visual only: the board and the rim give a little on impact (2-4px), the colliders never move */
-    if(c.bb>0){h.bV=(h.bV||0)+h.s*clamp(c.bb*.2,0,85);touchRim(c.bb,true)}
+    if(c.bb>0){touchRim(c.bb,true)}
     if(c.rim>0){
-      h.rV+=clamp(c.rim*.2,0,85);
-      s.rimTouched=true;
+      s.rimTouched=true;s.nRim=(s.nRim||0)+1;
+      if(s.nRim===2&&!s.gasped&&!s.ft){s.gasped=true;crowdVoice('gasp',.7)}   /* the ball is dancing on the rim: the crowd draws a breath */
       if(s.layup&&!s.scored&&s.t-s.lastHit>.12){s.lastHit=s.t;s.hits++}
       touchRim(c.rim,false);
     }
@@ -1997,12 +2483,30 @@ function stepBall(dt,live){
   const chase=atBoard&&behind&&running;
   if(!s.dunk&&!s.ft&&!s.sure&&(chase||(!s.rimTouched&&b.vy<0))&&o.y<FLOOR-6&&o.vy<=50){
     const hb=handBox(o,true);
-    if(hb.pts.some(q=>Math.hypot(b.x-q.x,b.y-q.y)<q.r*.8+R*.7)){
+    /* which part of the hand does the ball meet first? The deepest touch wins */
+    let ct=null,cd=0,body=false;
+    for(const q of hb.pts){const rr=q.tip?q.r+R*.9:q.r*.8+R*.7,dd=rr-Math.hypot(b.x-q.x,b.y-q.y);if(dd>0){if(!q.tip)body=true;if(dd>cd){cd=dd;ct=q}}}
+    if(body){ct=null;cd=0;for(const q of hb.pts){if(q.tip)continue;const dd=q.r*.8+R*.7-Math.hypot(b.x-q.x,b.y-q.y);if(dd>cd){cd=dd;ct=q}}}
+    if(ct&&ct.tip&&!body&&!s.fingered&&!chase){
+      /* a fingertip graze: the ball is only nudged. It picks up spin and a little deflection and the shot carries on (it may still go in) */
+      s.fingered=true;
+      let nx=b.x-ct.x,ny=b.y-ct.y;const d=Math.hypot(nx,ny)||1;nx/=d;ny/=d;
+      const hvx=o.vx,hvy=o.vy;
+      b.vx-=hvx;b.vy-=hvy;bounce(b,nx,ny,0,.3,.8);b.vx+=hvx;b.vy+=hvy;
+      /* a tip only bends the ball: it keeps most of its speed */
+      const sp=Math.hypot(b.vx,b.vy);if(sp<260){b.vx*=260/sp;b.vy*=260/sp}
+      b.vz=(b.vz||0)+gauss()*35;sfx('bounce');
+      emit({kind:'ring',x:ct.x,y:ct.y,size:2,grow:60,life:.22,col:WHITEP,lw:1.5,add:true});
+      for(let i=0;i<6;i++){const an=Math.random()*6.28,sp=60+Math.random()*120;emit({x:ct.x,y:ct.y,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,life:.2+Math.random()*.15,size:1.2+Math.random()*1.2,col:WHITEP,g:200,add:true,shrink:true})}st.hitstop=Math.max(st.hitstop||0,.02);
+      return false;
+    }
+    if(ct&&!(ct.tip&&!body)){
+      const bx0=ct.tip?ct.x:hb.x,by0=ct.tip?ct.y:hb.y;
       /* a bullseye: the ball's path passes within 5px of the hand's center, at the top of the jump */
       const rx=hb.x-b.x,ry=hb.y-b.y,vx=b.vx-o.vx,vy=b.vy-o.vy,sp=Math.hypot(vx,vy)||1;
       const dmin=(rx*vx+ry*vy)>0?Math.abs(rx*vy-ry*vx)/sp:Math.hypot(rx,ry);
       if(chase)msg('CHASE-DOWN!',hb.x,hb.y-50,'#7ad7ff');
-      blockBall(o,sh,chase?'CHASE-DOWN BLOCK!':'BLOCKED!',hb.x,hb.y,dmin<5&&Math.abs(o.vy)<160);
+      blockBall(o,sh,chase?'CHASE-DOWN BLOCK!':'BLOCKED!',bx0,by0,!ct.tip&&dmin<7&&Math.abs(o.vy)<180);
       return true;
     }
   }
@@ -2020,21 +2524,30 @@ function stepBall(dt,live){
       return true;
     }
   }
-  /* shooting foul: a defender's body hits the shooter in the air while his hand is nowhere near the ball. Called rarely. */
-  if(foulsOn&&!s.dunk&&!s.ft&&!s.foulCk&&sh.y<FLOOR-10&&b.state==='air'&&Math.abs(o.x-sh.x)<20&&Math.abs((o.y-40)-(sh.y-40))<46&&Math.hypot(b.x-(o.x+o.face*6),b.y-(o.y-100))>40){
-    s.foulCk=true;
-    if(Math.random()<.21){s.foul=true;sfxWhistle();msg('FOUL',sh.x,sh.y-120,'#ffd166');st.shake=Math.max(st.shake,.2);tkGain(st.p[1-sh.idx],'foul')}
-  }
   /* scoring: the ball's path segment crosses the line between the rim circles going down, with its center between them */
-  const crossing=b.vy>0&&py<=RIMY&&b.y>RIMY&&!s.noscore;
+  const crossing=b.vy>0&&py<=RIMY&&b.y>RIMY;   /* any ball that drops fully through the hoop counts, even a clanked brick that falls back in */
   /* a red never counts, even if a bounce happens to drop it through */
-  if(crossing&&Math.abs(b.x-hs.x)<RIMH+R){if(!perf)netImpulse(hs,b.x,b.vx,b.vy);sfxSwish(b.vy)}
-  if(crossing&&s.tier!=='red'&&Math.abs(b.x-hs.x)<RIMH-R){scoreShot(s);if(perf)hs.pbV=130}  /* performance mode: a made basket bounces the net once */
+  if(crossing&&Math.hypot(b.x-hs.x,b.z||0)<RIMH+R){if(!perf)netImpulse(hs,b.x,b.vx,b.vy);sfxSwish(b.vy)}
+  if(crossing&&Math.abs(b.x-hs.x)<RIMH-R&&Math.hypot(b.x-hs.x,b.z||0)<RIMH-1){scoreShot(s);if(perf)hs.pbV=130}  /* performance mode: a made basket bounces the net once */
   return false;
+}
+/* a ball with no shot attached (tipped, blocked into the hoop, a loose ball that falls in) still counts if it drops fully through the net */
+function looseBasket(){
+  const b=st.ball;
+  if(b.shot||b.oob||st.phase!=='play'||b.state==='held'||b.state==='idle')return;
+  for(let i=0;i<hoops.length;i++){
+    const h=hoops[i];
+    if(b.vy>0&&b._py<=RIMY&&b.y>RIMY&&Math.abs(b.x-h.x)<RIMH-R&&Math.hypot(b.x-h.x,b.z||0)<RIMH-1){
+      const by=(st.shotBy&&st.shotBy.atk===i)?st.shotBy:st.p.find(q=>q.atk===i)||st.p[0];
+      const sh={by,pts:2,tier:'orange',outcome:'in',natural:true,cover:0,scored:false,t:0,brick:false,step:false,air:false,open:false,sure:false,ft:false,layup:false,hits:0,hitsMax:0,lastHit:-9,rimTouched:true,gt:true};
+      b.shot=sh;netImpulse(h,b.x,b.vx,b.vy);sfxSwish(b.vy);scoreShot(sh);return;
+    }
+  }
 }
 function updateBall(dt,live){
   const b=st.ball;b.t+=dt;
   if(b.noPick){b.noPick.t-=dt;if(b.noPick.t<=0)b.noPick=null}
+  if(b.tipT>0)b.tipT-=dt;
   if(b.pickCd>0)b.pickCd-=dt;
   if(b.state==='idle')return;
   if(b.state==='held'){
@@ -2057,25 +2570,155 @@ function updateBall(dt,live){
     /* ease toward the hand so the ball never snaps between poses */
     const k=1-Math.exp(-dt*45);
     b.x+=(tx-b.x)*k;b.y+=(ty-b.y)*k;
-    b.vx=0;b.vy=0;return;
+    b.vx=0;b.vy=0;b.z=0;b.vz=0;b.ang=b.x*.07;b.sq=0;return;
   }
-  for(let k=0;k<SUB;k++){if(b.state==='held'||b.state==='idle')break;if(stepBall(dt/SUB,live))break}
+  /* fixed physics step (1/480 s) whatever the frame rate, so a shot's path is the same on every machine and matches the pre-flight check in launch() */
+  const FS=1/60/SUB;b.acc=(b.acc||0)+dt;
+  while(b.acc>=FS-1e-9){b.acc-=FS;if(b.state==='held'||b.state==='idle'){b.acc=0;break}b._py=b.y;if(stepBall(FS,live)){b.acc=0;break}looseBasket()}
   /* a faint motion trail behind a three-pointer */
   if(b.shot&&b.shot.pts===3&&b.state==='air'&&!b.shot.scored)emit({x:b.x,y:b.y,vx:0,vy:0,life:.32,size:R*.75,col:WHITEP,a0:.4,shrink:true,add:true});
   if(b.y>FLOOR-R){
     b.y=FLOOR-R;
     if(b.vy>40)sfxDribble(clamp(b.vy/400,.15,1));
-    if(b.vy>140){b.vy=-b.vy*.6;sfx('bounce')}else b.vy=0;
-    b.vx*=.92;
+    /* the floor: a real bounce with friction on the spin, so a ball that lands with backspin checks up and one with topspin kicks on.
+       A slow one stops bouncing and rolls: the spin and the ground speed pull together, and rolling resistance slows it */
+    if(b.vy>140){bounce(b,0,-1,0,.6,.55);sfx('bounce')}
+    else{
+      b.vy=0;
+      const slip=b.vx-(b.w||0)*R,f=1-Math.exp(-dt*14);
+      b.vx-=slip*.4*f;b.w=(b.w||0)+slip*.6/R*f;
+    }
+    b.vx*=Math.exp(-dt*(b.vy<0?3.2:5));b.w=(b.w||0)*Math.exp(-dt*(b.vy<0?1:3));
     if(b.state==='air')b.state='loose';
     if(b.shot&&!b.shot.scored){shotMiss(b.shot);b.shot=null}
   }
-  if(b.state==='loose'&&live&&!(b.pickCd>0)){
+  if(b.state==='loose'&&live&&!(b.pickCd>0)&&!b.oob){
     for(const p of st.p){
       if(b.noPick&&b.noPick.p===p)continue;
       if(p.dunking)continue;
-      if(Math.abs(b.x-p.x)<30&&b.y>p.y-92&&b.y<p.y+4&&p.stun<=0){give(p);break}
+      if(Math.abs(b.x-p.x)<30*(p.boxer?1.1:p.boxed?.78:1)&&b.y>p.y-92&&b.y<p.y+4&&p.stun<=0){
+        /* boxed out, he can only reach over: one try, and about a third of the time he gets a hand on it rather than the ball */
+        if(p.boxed&&b.boxRoll!==p.idx){b.boxRoll=p.idx;if(Math.random()<.3){tipBall(p);break}}
+        /* a ball coming in hard is not always caught clean: it glances off the hands and body (the bounce takes in the player's own motion and puts spin on it).
+           Strong rebounders and slower balls are caught; a hard carom off the rim can be tipped */
+        const sp=Math.hypot(b.vx-p.vx,b.vy-p.vy);
+        if(sp>380&&!(b.tipT>0)&&Math.random()<clamp((sp-380)/450,0,.7)/(p.ch.rebK||1)){tipBall(p);break}
+        give(p);break}
     }
+  }
+}
+function tipBall(p){
+  st.lastHolder=p;
+  const b=st.ball,hb=handBox(p),cx=(hb.x+p.x)/2,cy=(hb.y+p.y-40)/2;
+  let nx=b.x-cx,ny=b.y-cy;const d=Math.hypot(nx,ny)||1;nx/=d;ny/=d;
+  b.vx-=p.vx;b.vy-=p.vy;b.vz=0;bounce(b,nx,ny,0,.4,.6);b.vx+=p.vx;b.vy+=p.vy;
+  if(Math.hypot(b.vx,b.vy)<120){b.vx+=nx*140;b.vy+=ny*140-60}
+  b.tipT=.3;b.noPick={p,t:.15};sfx('bounce');
+}
+/* Contact in the air. Two bodies that overlap while at least one is off the floor bump: momentum is exchanged by mass and strength, so a heavy
+   defender moves a light shooter more than the other way round. A shooter bumped before he lets go is thrown off (a worse release, more so against a heavier,
+   stronger defender, and it can drop the grade); bumped after he lets go he only drifts. The one who ran into the other, with his hand nowhere near the ball,
+   can be called for the foul. Landing off balance costs a longer recovery. */
+/* ---------- rebound position (depth) ---------- */
+/* Players stand on a court with some depth even though it is drawn from the side. While a shot is coming off the rim, the player who is nearer the hoop and square to the other
+   one has the inside lane and boxes him out: he sits a little nearer the camera, the other is pushed out wide. The boxed-out player has a smaller reach for the ball and
+   can only tip it, and the one inside leans on him (a heavier body moves a lighter one more). It is all body position: there is no foul for it. */
+function boxout(dt){
+  const [a,c]=st.p,b=st.ball;
+  let on=false,hh=null;
+  if(!st.ft&&b.state!=='held'&&b.state!=='idle'&&!b.oob&&st.phase==='play'){
+    hh=hoops.reduce((m,h)=>Math.abs(b.x-h.x)<Math.abs(b.x-m.x)?h:m,hoops[0]);
+    on=Math.abs(b.x-hh.x)<240&&b.y>RIMY-90&&(!b.shot||b.shot.rimTouched||b.shot.boardHit||b.shot.hits>0||b.y>RIMY);
+  }
+  for(const p of st.p){p.boxer=false;p.boxed=false}
+  if(on&&a.y>=FLOOR-24&&c.y>=FLOOR-24&&!a.dunking&&!c.dunking&&!a.fall&&!c.fall){
+    const da=Math.abs(a.x-hh.x),dc=Math.abs(c.x-hh.x);
+    if(Math.abs(a.x-c.x)<70&&Math.abs(da-dc)>10){
+      const inn=da<dc?a:c,out=inn===a?c:a;
+      inn.boxer=true;out.boxed=true;
+      /* the inside player leans on him: a heavier body moves a lighter one more, and it never costs more than a few pixels a second */
+      const Mi=inn.mass||massOf(inn.ch),Mo=out.mass||massOf(out.ch);
+      if(Math.abs(inn.x-out.x)<34){
+        const away=Math.sign(out.x-hh.x)||1,spd=clamp(30*Math.pow(Mi/Mo,.8),12,60);
+        if(!out.rx||out.rx.t>=out.rx.d)out.rx={t:0,d:.3,m:.3,dir:away};
+        out.x=clamp(out.x+away*spd*dt,68,732);inn.x=clamp(inn.x-away*spd*.15*dt,68,732);
+      }
+    }
+  }
+  for(const p of st.p){
+    const tg=p.boxer?10:p.boxed?-10:0;
+    p.zd=(p.zd||0)+clamp(tg-(p.zd||0),-70*dt,70*dt);
+  }
+}
+/* ---------- cosmetics: squeaks ---------- */
+function sfxSqueak(v){busNow='game';try{if(muted)return;const t=audioNow(),k=clamp(v,.2,1);pitchTone(t,1500+Math.random()*500,2300+Math.random()*500,.09,'square',.025*k);noiseBurst(t,.06,'highpass',3000,5000,1.5,.03*k)}catch(e){}finally{busNow=null}}
+function cosmetics(dt){
+  for(const p of st.p){
+    const pv=p._pvx||0,sp=Math.abs(p.vx),ground=p.y>=FLOOR-2&&!p.dunking;
+    /* sneakers squeak when a sprint is cut off or turned */
+    p.sqCd=(p.sqCd||0)-dt;
+    if(ground&&p.sqCd<=0&&((pv*p.vx<0&&Math.abs(pv)>150)||(Math.abs(pv)>170&&sp<Math.abs(pv)*.45))){sfxSqueak(Math.abs(pv)/320);p.sqCd=.28}
+    p._pvx=p.vx;
+  }
+}
+function airContact(dt){
+  if(st.airCd>0)st.airCd-=dt;
+  const [a,c]=st.p;
+  if(st.ft||a.dunking||c.dunking||a.fall||c.fall||a.stun>0||c.stun>0)return;
+  const dx=c.x-a.x,dy=Math.abs(a.y-c.y);
+  const min=10*((a.ch.sc||1)+(c.ch.sc||1));
+  if(Math.abs(dx)>=min||dy>=56)return;
+  if(a.y>=FLOOR-14&&c.y>=FLOOR-14)return;   /* both on the floor: players still pass through each other */
+  const dir=dx>=0?1:-1,ov=min-Math.abs(dx);
+  const Ma=(a.mass||(a.mass=massOf(a.ch)))*(.8+.4*(a.ch.strK||0)),Mc=(c.mass||(c.mass=massOf(c.ch)))*(.8+.4*(c.ch.strK||0));
+  /* ease them apart (not a hard wall: they are in the air) */
+  const push=Math.min(ov,5),sa=Mc/(Ma+Mc);
+  a.x=clamp(a.x-dir*push*sa,68,732);c.x=clamp(c.x+dir*push*(1-sa),68,732);
+  /* who is leaning into whom, by their own motion toward the other */
+  const aggA=a.vx*dir,aggC=-c.vx*dir;
+  /* every frame two bodies are touching while one shoots counts toward a foul, weighted by whose fault it is: a defender moving into the shooter counts fully,
+     a shooter running into a set defender counts, but only a little */
+  for(const [p,o,agg,oagg] of [[a,c,aggA,aggC],[c,a,aggC,aggA]]){
+    if(!(p.meter||p.pend||(st.ball.shot&&st.ball.shot.by===p))||p.y>=FLOOR-6)continue;
+    const fault=clamp(.5+(oagg-agg)/300,.12,1);
+    p.bumpAcc=(p.bumpAcc||0)+dt*fault;
+  }
+  const vrel=(a.vx-c.vx)*dir;   /* positive: closing */
+  if(vrel<=20||st.airCd>0)return;
+  st.airCd=.3;
+  const j=1.25*vrel/(1/Ma+1/Mc);
+  a.vx-=j/Ma*dir;c.vx+=j/Mc*dir;
+  const sev=clamp(vrel/320,.1,1);
+  sfxBump(sev);
+  /* both bodies react to the hit: twisted off line, an arm thrown out */
+  a.rx={t:0,d:.45,m:clamp(sev*Mc/Ma,.25,1),dir:-dir};c.rx={t:0,d:.45,m:clamp(sev*Ma/Mc,.25,1),dir:dir};
+  for(const [p,o,Mp,Mo,agg,oagg] of [[a,c,Ma,Mc,aggA,aggC],[c,a,Mc,Ma,aggC,aggA]]){
+    const shooting=!!(p.meter||p.pend)&&p.y<FLOOR-6;
+    if(!shooting)continue;
+    const res=clamp(Mo/Mp,.55,1.6);   /* a heavier, stronger defender knocks a shooter around more */
+    p.airHit=clamp((p.airHit||0)+sev*res*.6,0,1);
+    if(p.meter)p.meter.ideal=(p.meter.ideal||0)+(Math.random()<.5?-1:1)*.05*sev*res;   /* the release point is knocked about too */
+    /* a hard hit counts toward the foul as well */
+    p.bumpAcc=(p.bumpAcc||0)+.08*sev*res*clamp(.5+(oagg-agg)/300,.12,1);
+  }
+  /* knocked off balance: whoever was hit while in the air takes a longer landing */
+  for(const p of [a,c]){if(p.y<FLOOR-6)p.landExtra=Math.max(p.landExtra||0,.1*sev)}
+}
+/* A shooting foul is judged once, when the shooter lands, from how bad the contact was. Two things count: a body on him during the jump (how long, how hard, and whose fault),
+   and a defender in his landing space (how directly he is under it, and whether he slid in after the shooter left the floor). It is never automatic: a light brush is a
+   few percent, a lean for most of the jump or a defender right where he comes down is likely, and the chance never reaches certain. */
+function jumpFoul(p){
+  const o=st.p[1-p.idx],s=st.ball.shot;
+  if(!foulsOn||!s||s.by!==p||s.ft||s.dunk||s.foul||s.scored||s.mdone||p.dunking)return;
+  const Sb=clamp((p.bumpAcc||0)/.45,0,1)*(p.handOn?.3:1);   /* a hand on the ball is mostly a clean contest */
+  const under=o.y>=FLOOR-14?clamp(1-Math.abs(o.x-p.x)/20,0,1):0;
+  const x0=p.defX0===undefined?o.x:p.defX0;
+  const moved=(o.x-x0)*(p.x-o.x)>0?clamp(Math.abs(o.x-x0)/60,0,1):0;   /* he slid toward the landing spot after the jump began */
+  const Sl=under*(.2+.8*moved);
+  const S=1-(1-Sb)*(1-Sl);
+  if(S<.04)return;
+  if(Math.random()<clamp(.04+.7*Math.pow(S,1.8),0,.72)){
+    s.foul=true;s.foulCk=true;sfxWhistle();msg('FOUL',p.x,p.y-120,'#ffd166');tkGain(o,'foul');
   }
 }
 function celebrateScore(s,p){
@@ -2111,19 +2754,28 @@ function scoreShot(s){
   }
   if(!s.rimTouched&&!s.dunk&&!s.gt)swishPuff(h.x,RIMY+26);
   if(s.foul&&!s.ft&&!st.pickup)st.ftPending={p,n:1};
+  if(s.foul&&!s.ft)tkGain(p,'and1');   /* an and-one: the make is fouled, +0.05 on top of the make gain */
+  if(jumpShot(s)&&!p.tkOn)p.streak=(p.streak||0)+1;   /* the streak grows after this make's own gains are paid, so the first jump shot has no bonus */
   if(s.ft&&st.ft)st.ft.left--;
-  tkGain(p,s.ft?'ftMade':s.dunk?'dunk':s.pts===3?'three':'two');
-  /* a made poster is worth the same as a made dunk: no extra poster bonus on top (long dunks keep theirs) */
-  if(s.long&&!s.poster)tkGain(p,'poster');
+  /* one takeover gain per make: a poster counts only as a poster, a dunk only as a dunk, and neither also counts as a two */
+  tkGain(p,s.ft?'ftMade':s.poster?'poster':s.dunk?'dunk':s.pts===3?'three':'two',jumpShot(s));
   if(s.open)tkGain(st.p[1-p.idx],'open');
   st.phase='goal';st.pt=1.5;st.shake=.25;st.concede=st.pickup?p:st.p[1-p.idx];  /* pickup is make-it-take-it: the scorer keeps the ball */
   msg(s.dunk&&!st.pickup?'DUNK +2':'+'+gp,h.x-h.s*60,RIMY+70,'#ffb347');
   sfx('score');
   /* the crowd reacts to a made basket, but only a little */
   st.cheerLvl=.45;cheer(.1+.18*st.excite+(s.dunk?.08:0),1.8);
+  /* a make that rattled around the rim before dropping: the breath turns into a roar */
+  if((s.nRim||0)>=2&&!s.dunk&&!s.ft){crowdVoice('roar',.9);st.cheerLvl=.8;spawnFlash(10)}
   spawnFlash(s.dunk?7:4);
   /* a clutch bucket in a close game: the crowd goes bigger, with more flashes */
   if(st.crunch){st.cheerLvl=1;cheer(.6,2.6);spawnFlash(14)}
+  /* a make after the game clock has run out is a buzzer beater */
+  if(!s.ft&&!st.ft&&!st.ftPending&&!st.pickup&&st.time<=0){st.banner={text:'BUZZER BEATER',col:'#ffd166',t:0};st.cheerLvl=1;crowdPop(1.2);st.shake=Math.max(st.shake,.35);st.flash=Math.max(st.flash||0,.4)}
+  /* an ankle breaker and then the make before he gets up: queue the replay */
+  if(!net&&st.ankleMark&&st.ankleMark.by===p.idx&&!s.ft){const o=st.p[1-p.idx];const now=performance.now()/1000;
+    if(s.rp||(o.fall&&o.fall.kind==='ankle'))st.rpq={from:st.ankleMark.ts-.9,to:now+.5};
+    st.ankleMark=null}
   celebrateScore(s,p);
 }
 function finish(){
@@ -2141,16 +2793,18 @@ function setupTip(){
     p.fakeT=0;p.bit=false;p.hang=0;p.pend=null;p.fall=null;p.sp=null;p.has=false;p.face=p.ad;p.tj=null;
     if(p.ai)p.ai=freshAI();
   }
-  const b=st.ball;b.state='idle';b.owner=null;b.shot=null;b.noPick=null;b.vx=0;b.vy=0;b.x=W/2;b.y=292;
+  const b=st.ball;b.oob=null;b.state='idle';b.owner=null;b.shot=null;b.noPick=null;b.vx=0;b.vy=0;b.x=W/2;b.y=292;
 }
 function startTip(){
-  st.tipNext=false;st.phase='tip';
-  const ta=.78;
-  st.tip={t:0,ta,tt:ta+.12,tapped:false,winner:null,after:0};
-  for(const p of st.p){
-    p.tj=null;p.tipJp=!!p.inp.jump;
-    if(p.ai)p.tipAt=tipCatchT(p)-p.ch.jump/PG-.02+(Math.random()*2-1)*(.3*(1-p.lvl)+.05);
-  }
+  /* a real jump ball: the ball is tossed straight up from the centre circle and both players are free to move and jump for it.
+     Whoever's hands get to it first have the ball: it is caught like any loose ball, no tipping and no text. */
+  st.tipNext=false;st.phase='play';st.tip=null;st.tipLoose=true;
+  for(const p of st.p){p.tj=null}
+  const b=st.ball;
+  b.state='loose';b.owner=null;b.shot=null;b.noPick=null;
+  b.x=W/2;b.y=290;b.vx=0;b.vy=-TIP_V;b.w=0;b.ang=0;
+  b.pickCd=.5;b.tipT=4;   /* nobody grabs it on the way up, and the fall is a plain catch, not a tip */
+  hideBinds();sfx('tick');
 }
 /* The toss uses the same gravity as every other ball in the game and peaks a little above a tall player's reach. Each player gets one
    jump, and a tip only counts when the hand is near the top of that jump (|vy| <= TIP_VY), the way a real tip is made at the apex.
@@ -2222,13 +2876,14 @@ function updatePlayers(dt,act){
     if(p.ai&&act)aiInput(p,o,dt);
     stepPlayer(p,o,p.inp,dt,act);
   }
-  if(a.y>=FLOOR&&c.y>=FLOOR&&a.dash<=0&&c.dash<=0&&!a.dunking&&!c.dunking){
+  if(a.y>=FLOOR&&c.y>=FLOOR&&a.dash<=0&&c.dash<=0&&!a.dunking&&!c.dunking&&!a.fall&&!c.fall){
     const d=c.x-a.x,ov=26-Math.abs(d);
     if(ov>0){const s=d>=0?1:-1;a.x-=s*ov/2;c.x+=s*ov/2}
   }
 }
 function update(dt){
   if(!st||st.paused||st.phase==='over')return;
+  if(st.replay){const R=st.replay;R.clock+=dt*R.spd;const tg=R.fr[0].ts+R.clock;while(R.i<R.fr.length-1&&R.fr[R.i+1].ts<=tg)R.i++;if(tg>R.fr[R.fr.length-1].ts+.3)endReplay();return}
   /* hit-stop: a block freezes the game for a few frames */
   if(st.hitstop>0){st.hitstop=Math.max(0,st.hitstop-dt);return}
   crowdUpdate(dt);
@@ -2266,7 +2921,8 @@ function update(dt){
       if(ow&&(ow!==st.lastPoss||st.prevState!=='held')){
         /* your own airball (never touched the rim) does not reset: the clock keeps ticking */
         /* the shooter getting a blocked ball back is treated like an airball: no reset, the clock keeps counting */
-        if(st.prevState==='loose'&&ow===st.shotBy){if(st.shotRim&&!st.blocked){st.orebs=(st.orebs||0)+1;st.sc=st.orebs===1?10:5}}
+        if(st.sc<=0&&ow===st.lastPoss&&!(st.prevState==='loose'&&ow===st.shotBy&&st.shotRim&&!st.blocked)){/* the clock ran out while he had possession and the ball never hit the rim (an airball, or a block): touching it again is the turnover (called below). A rim hit follows the offensive rebound clock instead */}
+        else if(st.prevState==='loose'&&ow===st.shotBy){if(st.shotRim&&!st.blocked){st.orebs=(st.orebs||0)+1;st.sc=st.orebs===1?10:5}}
         else{st.orebs=0;st.sc=15}
         st.blocked=false;
         st.lastPoss=ow;
@@ -2275,18 +2931,41 @@ function update(dt){
       if(st.ball.shot){st.shotBy=st.ball.shot.by;st.shotRim=!!st.ball.shot.rimTouched}
       /* the clock always runs: with the ball, during a shot, and when nobody has it */
       st.sc-=dt;
+      if(st.sc>0)st.scBuzzed=false;
       if(st.sc<=0){
+        /* the horn sounds the moment it hits zero, whatever the ball is doing (in the air, loose, or held) */
+        if(!st.scBuzzed){st.scBuzzed=true;sfxViolation()}
         if(st.ball.state==='held'&&st.ball.owner){
           /* a turnover to the other player, charged to the player holding the ball */
           const q=st.ball.owner,o=st.p[1-q.idx];
-          q.stat.to++;st.missBy=null;st.orebs=0;msg('SHOT CLOCK',q.x,q.y-120,'#ff8a80');sfxViolation();resetPositions(o);
+          q.stat.to++;tkGain(q,'to');st.missBy=null;st.orebs=0;msg('SHOT CLOCK',q.x,q.y-120,'#ff8a80');   /* no second horn: it already sounded at zero */
+          /* a short freeze, like a foul, then the other player gets the ball */
+          st.sc=15;st.phase='goal';st.pt=.5;st.concede=o;st.hitstop=Math.max(st.hitstop||0,.45);for(const z of st.p){z.vx=0;z.push=null}
         }else st.sc=0;  /* a shot already in the air is not a violation: it counts if it goes in, and a rebound plays out as normal */
       }
     }
     if(!st.pickup&&st.time>0&&!st.ft)st.time=Math.max(0,st.time-dt);
     if(!st.pickup&&st.time<=0&&!st.buzzed){st.buzzed=true;sfxBuzzer()}
     for(const p of st.p)if(p.tkOn&&!st.ft){p.to-=dt/TK_DUR;if(p.to<=0){p.to=0;p.tkOn=false;msg('TAKEOVER OVER',p.x,p.y-130,'#9db2c4')}}
-    updatePlayers(dt,true);updateBall(dt,true);
+    updatePlayers(dt,true);airContact(dt);boxout(dt);cosmetics(dt);updateBall(dt,true);
+    /* behind the backboard is out of bounds: the player who touched it last (the shooter, if it was a shot) loses the ball */
+    if(st.ball.state==='held'&&st.ball.owner)st.lastHolder=st.ball.owner;
+    if(!st.ft&&st.ball.state!=='held'&&st.ball.state!=='idle'){
+      const bb_=st.ball;
+      if(!bb_.oob){
+        const hh=hoops.find(h=>bb_.y<RIMY-36&&h.s*(bb_.x-h.bx)>6+R*.5);
+        if(hh){bb_.oob=hh;bb_.oobBy=(bb_.shot&&bb_.shot.by)||st.lastHolder||st.p[0];if(bb_.shot&&!bb_.shot.scored)bb_.shot=null;bb_.state='loose';bb_.noPick=null}
+      }
+      /* the ball is over the back of the board: it finishes its fall, and only when it lands is the turnover called */
+      if(bb_.oob&&bb_.y>=FLOOR-R-1){
+        const hh=bb_.oob,q=bb_.oobBy,o=st.p[1-q.idx];
+        bb_.oob=null;bb_.shot=null;bb_.state='loose';bb_.vx=0;bb_.vy=0;bb_.x=clamp(bb_.x,R,W-R);bb_.y=FLOOR-R;bb_.z=0;bb_.vz=0;
+        q.stat.to++;tkGain(q,'to');st.missBy=null;st.orebs=0;msg('OUT OF BOUNDS',q.x,q.y-120,'#ff8a80');
+        st.sc=15;st.phase='goal';st.pt=.5;st.concede=o;st.hitstop=Math.max(st.hitstop||0,.45);for(const z of st.p){z.vx=0;z.push=null}
+        sfxViolation();
+        return;
+      }
+    }
     const bl=st.ball,settled=bl.y>=FLOOR-R-.5&&Math.abs(bl.vy)<1&&Math.abs(bl.vx)<10;
     /* the phase check stops the game ending when a miss on the final clock just set up a foul shot (shotMiss moves the phase to 'goal') */
     /* free throws still owed (or being shot) keep the game going even when the clock has run out */
@@ -2294,10 +2973,11 @@ function update(dt){
     return;
   }
   if(st.phase==='goal'){
-    st.pt-=dt;updatePlayers(dt,false);updateBall(dt,false);
+    st.pt-=dt;updatePlayers(dt,false);cosmetics(dt);updateBall(dt,false);
     /* a poster: the stoppage waits while the defender falls and gets up, then a short beat before the next possession */
     if(st.pt<=0&&st.p.some(q=>q.fall)){st.pt=0;st.posterWait=.5}
     else if(st.pt<=0&&st.posterWait>0){st.posterWait-=dt;st.pt=0}
+    else if(st.pt<=0&&st.rpq&&(startReplay(),st.replay))return;
     else if(st.pt<=0){
       st.posterWait=0;
       if(st.ftPending)startFT();
@@ -2323,23 +3003,69 @@ function ftPressure(){
 function ftShakeLevel(){
   if(!st||!st.ft)return 0;
   const p=st.ft.p;
-  if(st.ball.owner!==p||st.ball.state!=='held'||st.ball.shot||p.meter)return 0;
+  if(st.ball.owner!==p||st.ball.state!=='held'||st.ball.shot||(p.ftg&&p.ftg.stage>=2))return 0;
   return ftPressure();
 }
-function ftBar(t){const f=(t/.9)%1;return f<.5?f*2:2-f*2}
-function ftRelease(p,o){
-  const d=Math.abs(ftBar(p.meter.t)-.5)*2;   /* 0 at the centre of the green, 1 at the far edge */
-  const t=tiers(p,o,false);
-  p.meter=null;
-  launch(p,{layup:false,u:t.g*d/(.12*(p.ch.ftK||1)),sgn:1,anim:'jumper'});
+/* ---------- free throws: two balls on a cross ----------
+   A ball slides along the horizontal line; press to stop it as close to the middle as you can. The shooter stops dribbling and holds the ball.
+   Then a second ball slides along the vertical line; press again and the free throw goes up. Both stops count, the second a little more.
+   Whether it goes in depends on the timing AND the shooter's free throw rating (a perfect pair from a poor shooter is not a sure thing).
+   In the clutch (ftPressure) both balls move faster, up to 1.6x. Every throw starts at a random point and a random speed so there is no rhythm to learn. */
+const FT_ZONE=.13;   /* half-width of the middle zone (0 = centre, 1 = the end of the line), times the shooter's ftK */
+function ftTick(p,o,dt,press){
+  let g=p.ftg;
+  if(!g)g=p.ftg={stage:1,t:0,ph:Math.random(),per:.84/(.9+.2*Math.random()),pos:.5,d1:null,x1:null};
+  g.t+=dt*(1+.6*ftPressure());if(g.fl>0)g.fl-=dt;
+  const f=((g.t/g.per)+g.ph)%1;g.pos=f<.5?f*2:2-f*2;
+  if(!press)return;
+  const d=Math.abs(g.pos-.5)*2;
+  if(g.stage===1){
+    g.d1=d;g.x1=g.pos;g.stage=2;g.t=0;g.ph=Math.random();g.per=.70/(.9+.2*Math.random());g.fl=.3;sfx('tick');
+  }else ftShoot(p,o,g.d1,d);
+}
+function ftShoot(p,o,d1,d2){
+  const fk=p.ch.ftK||1,z=FT_ZONE*fk,rate=clamp((fk-.6)/.8,0,1);
+  const e=.45*d1+.55*d2,perfect=d1<=z&&d2<=z;
+  const tf=perfect?1.08:clamp(1.05-1.25*e,.12,1);
+  const Pm=clamp((.62+.33*rate)*tf,0,.99),make=Math.random()<Pm;
+  const q=perfect?'PERFECT':e<.25?'GOOD':e<.5?'OK':'OFF';
+  const col={PERFECT:'#3ddc84',GOOD:'#9fe6b8',OK:'#f2c92c',OFF:'#ef4f48'}[q];
+  p.ftg=null;
+  launch(p,{layup:false,u:0,sgn:Math.random()<.5?-1:1,anim:'jumper',forceTier:make?'green':(e<.6?'orange':'red'),ftLabel:q,ftCol:col,ftPerfect:perfect});
 }
 function drawFTMeter(p){
-  const pos=ftBar(p.meter.t),x0=p.x-75,y=p.y-175,w=150;
-  ctx.fillStyle='#b8322c';ctx.fillRect(x0,y,w,12);
-  const fk=p.ch.ftK||1;
-  ctx.fillStyle='#f2c92c';ctx.fillRect(x0+w*(.5-.15*fk),y,w*.3*fk,12);
-  ctx.fillStyle='#17803f';ctx.fillRect(x0+w*(.5-.06*fk),y,w*.12*fk,12);
-  ctx.fillStyle='#fff';ctx.fillRect(x0+w*pos-2,y-4,4,20);
+  /* styled like the shot meter: the same red / orange / yellow / green bands, a white marker, Barlow labels; two tracks that cross in the middle */
+  const g=p.ftg,cx=p.x,cy=p.y-196,L=48,TH=8,fk=p.ch.ftK||1,z=FT_ZONE*fk,pr=ftPressure(),tm=performance.now();
+  const bands=(vert)=>{
+    const lay=(half,col)=>{ctx.fillStyle=col;const w=Math.min(1,half)*L;if(vert)ctx.fillRect(cx-TH/2,cy-w,TH,2*w);else ctx.fillRect(cx-w,cy-TH/2,2*w,TH)};
+    lay(1,'#b8322c');lay(4*z,'#f08a24');lay(2*z,'#f2c92c');lay(z,'#17803f');
+    ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1;
+    if(vert)ctx.strokeRect(cx-TH/2+.5,cy-L+.5,TH-1,2*L-1);else ctx.strokeRect(cx-L+.5,cy-TH/2+.5,2*L-1,TH-1);
+  };
+  ctx.save();
+  /* a soft round plate behind the cross, with a pulsing red rim under pressure */
+  ctx.fillStyle='rgba(8,16,26,.5)';ctx.beginPath();ctx.arc(cx,cy,L+16,0,7);ctx.fill();
+  ctx.lineWidth=pr>0?2.5:1.5;ctx.strokeStyle=pr>0?'rgba(255,107,94,'+(.55+.35*Math.sin(tm/110))+')':'rgba(255,255,255,.3)';ctx.beginPath();ctx.arc(cx,cy,L+16,0,7);ctx.stroke();
+  bands(false);bands(true);
+  /* the ring in the middle where both lines meet */
+  ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(cx,cy,Math.max(5,z*L)+2,0,7);ctx.stroke();
+  const ball=(x,y,r)=>{
+    ctx.fillStyle='#f08a24';ctx.strokeStyle='#3a1c06';ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x-r,y);ctx.lineTo(x+r,y);ctx.moveTo(x,y-r);ctx.lineTo(x,y+r);
+    ctx.arc(x-r*1.05,y,r*.75,-1,1);ctx.moveTo(x+r*.1,y);ctx.arc(x+r*1.05,y,r*.75,Math.PI-1,Math.PI+1);ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(x-r*.35,y-r*.4,r*.28,0,7);ctx.fill();
+  };
+  const ring=(x,y,col,k)=>{ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,9+k*14,0,7);ctx.globalAlpha=1-k*.8;ctx.stroke();ctx.globalAlpha=1};
+  if(g.stage===1){ball(cx+(g.pos-.5)*2*L,cy,6.5);ctx.globalAlpha=.35;ball(cx,cy+L,5.5);ctx.globalAlpha=1}
+  else{
+    const sx=cx+(g.x1-.5)*2*L,okc=g.d1<=z?'#3ddc84':g.d1<=2*z?'#f2c92c':'#ff6b5e';
+    ball(sx,cy,6.5);ring(sx,cy,okc,g.fl>0?1-g.fl/.3:1);
+    ball(cx,cy+(g.pos-.5)*2*L,6.5);
+  }
+  ctx.textAlign='center';ctx.font='700 15px Barlow Condensed, Arial Narrow, sans-serif';ctx.fillStyle='rgba(238,243,247,.9)';
+  ctx.fillText(g.stage===1?'STOP  1 / 2':'STOP  2 / 2',cx,cy+L+13);
+  if(pr>0){ctx.fillStyle='#ff6b5e';ctx.font='700 13px Barlow Condensed, Arial Narrow, sans-serif';ctx.fillText('PRESSURE  x'+(1+.6*pr).toFixed(1),cx,cy-L-8)}
+  ctx.restore();
 }
 function startFT(){
   const f=st.ftPending;st.ftPending=null;
@@ -2354,13 +3080,13 @@ function ftSetup(){
   st.missBy=null;st.ball.shot=null;
   st.phase='play';st.ftWait=1;
   give(p);
-  if(p.ai)p.ai.ftT=undefined;
+  p.ftg=null;o.ftg=null;
   msg('FREE THROW',p.x,p.y-130,'#ffd166');
 }
 
 /* ---------- CPU opponent ---------- */
 /* CPU release point: spread across its shot windows, harder CPUs release closer to the apex */
-function aiRelease(p,o,lvl){const t=tiers(p,o,layupNow(p));return Math.random()*t.o*(1.1-.3*lvl)}
+function aiRelease(p,o,lvl){const t=dunkNow(p)?dunkTiers(p,o):tiers(p,o,layupNow(p));return Math.random()*t.o*(1.1-.3*lvl)}
 function aiInput(p,o,dt){
   const a=p.ai,inp=p.inp,lvl=p.lvl,b=st.ball,h=hoops[p.atk],own=hoops[o.atk];
   inp.l=0;inp.r=0;inp.jump=0;
@@ -2369,18 +3095,23 @@ function aiInput(p,o,dt){
   if(p.has){
     const dist=Math.abs(p.x-h.x);
     if(p.meter){
-      if(st.ft&&st.ft.p===p){
-        if(a.ftT===undefined)a.ftT=(Math.random()<.5?.225:.675)+(Math.random()-.5)*.3*(1.1-lvl);
-        inp.jump=p.meter.t<a.ftT?1:0;return;
-      }
-      const u=Math.abs(p.vy)/p.ch.jump;
+      const x=p.vy/p.ch.jump,id=p.meter.ideal||0;
       if(a.drive)go(h.x-p.ad*20,4);
-      if(u<=a.tgtU||p.vy>=0)inp.jump=0;   /* release near the apex (the meter only exists once airborne) */else inp.jump=1;
+      if(Math.abs(x-id)<=a.tgtU||x>=id)inp.jump=0;   /* release near the apex (the meter only exists once airborne) */else inp.jump=1;
       return;
     }
     if(p.y<FLOOR)return;
     /* a free throw: nobody can move, so the CPU just takes the shot */
-    if(st.ft&&st.ft.p===p){a.tgtU=aiRelease(p,o,lvl);inp.jump=(st.ftWait>0||p.jp)?0:1;return}
+    if(st.ft&&st.ft.p===p){
+      /* the CPU stops each ball when it is near the middle; harder CPUs and better free throw shooters are closer */
+      const g=p.ftg;if(st.ftWait>0||!g){inp.jump=0;return}
+      if(g.aimStage!==g.stage){g.aimStage=g.stage;g.cx=0;g.armed=false;g.lastS=0;g.aim=(.02+Math.random()*.32)*(1.25-lvl)*(1.15-.5*clamp(((p.ch.ftK||1)-.6)/.8,0,1))}
+      /* it never takes the first pass: the ball has to go across the middle once, leave the zone, and come back before the CPU will stop it */
+      const dd=Math.abs(g.pos-.5)*2,sg=Math.sign(g.pos-.5);
+      if(sg&&g.lastS&&sg!==g.lastS)g.cx++;
+      if(sg)g.lastS=sg;
+      if(g.cx>=1&&dd>g.aim)g.armed=true;
+      inp.jump=(g.armed&&dd<=g.aim&&!p.jp&&g.t>.25)?1:0;return}
     if(p.to>=1&&!p.tkOn)inp.sup=1;
     /* clutch: trailing by 1 to 3 with seconds left. The CPU works for a good open look first, takes it when it has one,
        and only throws up a heave from wherever it is in the last moment before the buzzer. */
@@ -2494,13 +3225,14 @@ function makeSigns(){
 }
 function drawCrowd(){
   /* performance mode: a plain crowd with no standing, bobbing, styles or signs moving */
-  const e=perf?0:(st?Math.max(st.excite,st.cheerLvl*.85):.2),t=performance.now()/1000;
+  const pb=(!perf&&st&&st.pop)?clamp(1-Math.max(0,st.pop.t-.5)/Math.max(.1,st.pop.d-.5),0,1):0;   /* the pop holds, then fades */
+  const e=perf?0:(st?Math.max(st.excite,st.cheerLvl*.85,pb):.2),t=performance.now()/1000;
   crowdRows.forEach((row,r)=>{
     const s=.72+r*.13;
     ctx.fillStyle='rgba(5,12,22,.45)';ctx.fillRect(0,172+r*29-12*s,W,30*s);
     for(const p of row){
       const stand=e>p.th;
-      const bob=perf?0:(stand?-Math.abs(Math.sin(t*(5+e*3)+p.ph))*3*e:Math.sin(t*1.3+p.ph)*.6);
+      const bob=perf?0:(stand?-Math.abs(Math.sin(t*(5+e*3)+p.ph))*3*e*(1+pb*1.6):Math.sin(t*1.3+p.ph)*.6);
       const by=p.y+bob,bh=(stand?26:16)*s;
       const L=perf?null:p.look,hx=p.x,hy=by-bh-3.5*s,rh=5*s;
       ctx.fillStyle=p.col;ctx.beginPath();ctx.roundRect(p.x-6*s,by-bh+2,12*s,bh,3*s);ctx.fill();
@@ -2661,18 +3393,21 @@ function netStep(h,dt){
   /* the ball pushes the knots it is passing through */
   const b=st&&st.ball;
   const inNet=b&&Math.abs(b.x-h.x)<RIMH+8&&b.y>RIMY+h.rOff&&b.y<RIMY+h.rOff+NET_DEPTH+10;
+  let engaged=0;
   N.nodes.forEach((n,i)=>{
     if(n.fixed)return;
     fy[i]+=GRAV;
     if(inNet){
       const dist=Math.hypot(n.x-b.x,n.y-b.y),w=Math.max(0,1-dist/16);
-      if(w>0){fx[i]+=b.vx*w*14;fy[i]+=Math.max(b.vy,0)*w*14}
+      if(w>0){fx[i]+=b.vx*w*14;fy[i]+=Math.max(b.vy,0)*w*14;engaged+=w}
     }
     n.vx=(n.vx+fx[i]*dt)*(1-Math.min(.9,DAMP*dt*.2));
     n.vy=(n.vy+fy[i]*dt)*(1-Math.min(.9,DAMP*dt*.2));
     n.x+=n.vx*dt;n.y+=n.vy*dt;
     n.y=Math.min(n.y,RIMY+NET_DEPTH+30);
   });
+  /* Newton's third law: the knots the ball is pushing through push back on it, so a ball in the net is gripped by the cords around it */
+  if(engaged>0&&b&&b.state!=='held'&&b.state!=='idle'){const gk=Math.exp(-dt*engaged*.35);b.vx*=gk;b.vy*=gk}
 }
 /* the ball passing through the scoring line pushes the net knots under it, scaled by its velocity, so fast swishes whip and soft rolls sway */
 function netImpulse(h,bx,vx,vy){
@@ -2695,9 +3430,11 @@ function hoopPhysics(dt){
       h.pbV=(h.pbV||0)+(-260*(h.pb||0)-6*(h.pbV||0))*dt;h.pb=clamp((h.pb||0)+h.pbV*dt,-4,14);
       continue;
     }
-    h.rV+=(-420*h.rOff-7*h.rV)*dt;h.rOff+=h.rV*dt;
+    /* the rim is hinged at the board and flexes at the front: it dips, springs back and rings a few times */
+    const live=st&&st.ball&&st.ball.state!=='held'&&st.ball.state!=='idle';   /* the ball's own physics steps the springs while it is moving */
+    if(!live){h.rV+=(-RIM_K*h.rOff-RIM_C*h.rV)*dt;h.rOff=clamp(h.rOff+h.rV*dt,-6,7)}
     /* the backboard gives a little on impact, visually only */
-    h.bV=(h.bV||0)+(-420*(h.bOff||0)-7*(h.bV||0))*dt;h.bOff=clamp((h.bOff||0)+h.bV*dt,-4,4);
+    if(!live){h.bV=(h.bV||0)+(-BRD_K*(h.bOff||0)-BRD_C*(h.bV||0))*dt;h.bOff=clamp((h.bOff||0)+h.bV*dt,-5,5)}
     if(!h.net)initNet(h);
     netStep(h,dt);
   }
@@ -2759,11 +3496,13 @@ function drawHoop(h,swish){
   }
   /* rim: shadow first, then the iron, which rings a little after a touch */
   ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=5;ctx.lineCap='round';
-  ctx.beginPath();ctx.moveTo(h.x-RIMH,ry+2);ctx.lineTo(h.x+RIMH,ry+2);ctx.stroke();
+  /* hinged at the board: the board end barely moves and the front end takes most of the dip, so the rim tilts */
+  const yb=RIMY+h.rOff*.25,yf=RIMY+h.rOff*1.3,xb=h.x+h.s*RIMH,xf=h.x-h.s*RIMH;
+  ctx.beginPath();ctx.moveTo(xf,yf+2);ctx.lineTo(xb,yb+2);ctx.stroke();
   ctx.strokeStyle='#ef4f48';ctx.lineWidth=4;
-  ctx.beginPath();ctx.moveTo(h.x-RIMH,ry);ctx.lineTo(h.x+RIMH,ry);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(xf,yf);ctx.lineTo(xb,yb);ctx.stroke();
   ctx.strokeStyle='rgba(255,220,220,.6)';ctx.lineWidth=1;
-  ctx.beginPath();ctx.moveTo(h.x-RIMH+2,ry-1.2);ctx.lineTo(h.x+RIMH-2,ry-1.2);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(xf-h.s*-2,yf-1.2);ctx.lineTo(xb-h.s*2,yb-1.2);ctx.stroke();
   ctx.lineWidth=1;
 }
 const DEF_FACE={hair:'#17212b',style:'short'};
@@ -2828,6 +3567,25 @@ function fullPose(pz,r){
     a2:pz.a2===undefined?r.a2:pz.a2,L2:pz.a2===undefined?r.L2:(pz.L2||34),a2w:pz.a2===undefined?0:1,
     legs:pz.legs||r.legs,hip:pz.hip||0};
 }
+/* contact reactions: laid over whatever the player is doing. A hit twists him off line (more for a bigger hit on a lighter body), throws an arm out and jolts him,
+   all dying away; a player being boxed out also leans back into it, and the one leaning on him leans in */
+function reactPose(p,pz0){
+  const rx=p.rx;
+  if(!p._ghost)p.bl=(p.bl||0)+((p.boxed?.12:p.boxer?-.07:0)-(p.bl||0))*Math.min(1,drawDt*8);
+  const live=rx&&rx.t<rx.d,bl=p.bl||0;
+  if(!live&&Math.abs(bl)<.005)return pz0;
+  const pz=Object.assign({},pz0),f=p.face;
+  /* in the air or through a landing the body stays upright: contact never tips a shooter sideways */
+  const upright=true;   /* removed: the contact and box-out tilt looked wrong on the ground too */
+  if(live){
+    if(!p._ghost)rx.t+=drawDt;
+    const k=Math.max(0,1-rx.t/rx.d),e=k*k*rx.m;
+    if(!upright){pz.lean+=-rx.dir*f*.3*e;pz.dx=(pz.dx||0)+rx.dir*4*e}
+    const a=(pz.a2===undefined?-1.3:pz.a2)+Math.sin(rx.t*28)*.9*e+.5*e;
+    pz.a2=a;pz.a2w=Math.max(pz.a2w||0,clamp(e*3,0,1));
+  }
+  return pz;
+}
 function smoothPose(p){
   const raw=getPose(p),r=restPose(p);
   if(!raw&&!p.sp)return {};
@@ -2863,14 +3621,14 @@ function drawPlayer(p){
   if(!p._ghost)drawContestRing(p);
   /* a dash leaves a ghost of the player trailing behind */
   if(p.dash>0&&!p._ghost){const g=Object.create(p);g._ghost=true;g.x=p.x-p.dashDir*30;ctx.save();ctx.globalAlpha=.25;drawPlayer(g);ctx.restore()}
-  const x=p.x,y=p.y,f=p.face,sc=p.ch.sc||1,pz=smoothPose(p);
+  const x=p.x,y=p.y,f=p.face,sc=p.ch.sc||1,pz=reactPose(p,smoothPose(p));
   const skin=p.ch.skin||'#f0c8a3',skin2=p.ch.skin2||'#d2a781',kit=kitOf(p);
   const hp=pz.hip||0;
   const layupAnim=p.anim&&LAYUPS.some(q=>q[0]===p.anim.n);
   const tongue=p.ch.look==='jordan'&&(!!p.dunking||layupAnim||(p.anim&&p.anim.n==='shrug'));
   ctx.save();
   const sh=Math.max(.35,1-(FLOOR-y)/260);
-  ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(x,FLOOR+6,22*sh,6*sh,0,0,7);ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(x,FLOOR+6+(p.zd||0)*.5,22*sh,6*sh,0,0,7);ctx.fill();
   if(p.tkOn){
     /* a pulsing energy ring under the feet, in the jersey color */
     const jc=jcol(kit.jersey),pl=.5+.5*Math.sin(performance.now()/160);
@@ -2881,8 +3639,9 @@ function drawPlayer(p){
     ctx.restore();
   }
   if(p.stun>0&&!p.fall){ctx.translate(Math.sin(performance.now()/40)*2,0);ctx.globalAlpha=.7}
-  ctx.translate(x+(pz.dx||0),y+(pz.dy||0));
+  ctx.translate(x+(pz.dx||0),y+(pz.dy||0)+(p.zd||0)*.5);
   if(sc!==1)ctx.scale(sc,sc);
+  if(p.zd)ctx.scale(1+p.zd*.004,1+p.zd*.004);
   if(pz.sx!==undefined)ctx.scale(pz.sx,1);
   if(pz.lean)ctx.rotate(-f*pz.lean);
   const air=y<FLOOR-2||!!p.dunking,sw=Math.sin(p.run)*(air?3:10);
@@ -2918,18 +3677,19 @@ function drawPlayer(p){
     const ty=Math.min(y-102*sc,FLOOR-118*sc);
     ctx.beginPath();ctx.moveTo(x,ty);ctx.lineTo(x-6,ty-10);ctx.lineTo(x+6,ty-10);ctx.fill();
   }
-  if(p.meter&&!p.dunking){if(st.ft&&p===st.ft.p)drawFTMeter(p);else drawMeter(p)}
+  if(st.ft&&p===st.ft.p){if(p.ftg&&p.has&&!p.dunking&&!st.ball.shot)drawFTMeter(p)}
+  else if(p.meter&&!p.dunking)drawMeter(p);
   /* advanced pump fake: the real shot meter is shown for the length of the fake, its marker rising as the fake runs out */
   if(p.fakeLock&&p.fakeT>0&&!p.meter){
     /* the normal shot meter: the marker rises and falls over the fake the way it does over a jump (top at the middle) */
     /* the marker is where a real shot's marker would be if it were released when the fake ends: it climbs with the same jump speed and gravity */
     const el=clamp(.26-p.fakeT,0,.26),J=p.ch.jump;
-    p.meter={t:0,m:clamp(1-Math.abs(-J+PG*el)/J,0,1),cp:contestOf(p,st.p[1-p.idx])};
+    {const o2=st.p[1-p.idx],id=idealOf(p,o2);p.meter={t:0,m:clamp(1-Math.abs((-J+PG*el)/J-id),0,1),cp:contestOf(p,o2),ideal:id}}
     drawMeter(p);p.meter=null;
   }
 }
 function drawMeter(p){
-  const o=st.p[1-p.idx],t=tiers(p,o,layupNow(p));
+  const o=st.p[1-p.idx],t=dunkNow(p)?dunkTiers(p,o):tiers(p,o,layupNow(p));
   const hgt=120,top=FLOOR-205,bw=12;
   const bx=clamp(p.x-p.ad*34-6,10,W-22);
   ctx.fillStyle='#b8322c';ctx.fillRect(bx,top,bw,hgt);
@@ -2961,7 +3721,11 @@ function drawBall(){
   if(b.y>FLOOR-R-6){ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(b.x,FLOOR+4,R*.9,3.2,0,0,7);ctx.fill()}
   /* performance mode: the basketball with its seams and outline, but no shading, highlight or glow */
   if(perf){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.x*.07);ctx.fillStyle='#ee7a2a';ctx.beginPath();ctx.arc(0,0,R,0,7);ctx.fill();ctx.strokeStyle='#4a2008';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-R,0);ctx.lineTo(R,0);ctx.moveTo(0,-R);ctx.lineTo(0,R);ctx.stroke();ctx.beginPath();ctx.arc(0,0,R,0,7);ctx.stroke();ctx.restore();return}
-  ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.x*.07);
+  ctx.save();ctx.translate(b.x,b.y);
+  {const zs=1+clamp((b.z||0)/400,-.06,.06);ctx.scale(zs,zs)}
+  /* it flattens against what it just hit, along the line of the hit */
+  if(b.sq>.01){ctx.rotate(b.sqa||0);ctx.scale(1-b.sq,1+b.sq*.8);ctx.rotate(-(b.sqa||0))}
+  ctx.rotate(b.state==='held'||b.state==='idle'?b.x*.07:(b.ang||0));
   /* leather ball: shaded body, highlight, seams and grooves */
   const bg=ctx.createRadialGradient(-4,-4,1,0,0,R+1);
   bg.addColorStop(0,'#ffb277');bg.addColorStop(.55,'#ee7a2a');bg.addColorStop(1,'#a84a16');
@@ -2985,6 +3749,33 @@ function drawSnow(cx,cy,n){
   }
   ctx.restore();
 }
+/* streak flames: over the filled part of the takeover bar, growing from the left end as the made-jump-shot streak climbs.
+   f is the streak as a fraction of its max (0 to 1); at 1 the flames cover the whole filled bar. Performance mode skips the animated tongues. */
+function drawStreakFlames(x,y,w,f){
+  const cw=w*f;if(cw<1)return;
+  const now=performance.now()/1000;
+  ctx.save();
+  ctx.beginPath();ctx.rect(x,y,cw,8);ctx.clip();   /* nothing is drawn outside the filled part of the bar */
+  /* the base: the bar glows from deep red at the bottom to orange-yellow at the top */
+  const g=ctx.createLinearGradient(0,y,0,y+8);g.addColorStop(0,'#ffcf4a');g.addColorStop(.5,'#ff8a1f');g.addColorStop(1,'#d4380b');
+  ctx.fillStyle=g;ctx.fillRect(x,y,cw,8);
+  if(!perf){
+    /* flame-like art: a set of slanted, tapering flame streaks that sweep along the filled bar, each with a pale core. They are long and thin,
+       not little fire shapes, and they scroll so the fill looks alive */
+    for(let k=0;k<7;k++){
+      const sp=18+k*5,ph=k*1.7,lx=x+(((now*sp)+k*37)%(cw+40))-30;
+      const top=y+1+(k%3)*1.2,wob=Math.sin(now*4+ph)*1.5;
+      ctx.strokeStyle='rgba(255,140,40,.85)';ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(lx,y+8);ctx.quadraticCurveTo(lx+3+wob,y+4,lx+10+wob,top);ctx.stroke();
+      ctx.strokeStyle='rgba(255,246,200,.9)';ctx.lineWidth=.9;
+      ctx.beginPath();ctx.moveTo(lx+1,y+7);ctx.quadraticCurveTo(lx+3.5+wob,y+4,lx+8+wob,top+1);ctx.stroke();
+    }
+    /* a few thin highlight lines across the bar for texture */
+    ctx.strokeStyle='rgba(255,236,170,.5)';ctx.lineWidth=.8;
+    for(let k=0;k<3;k++){const lx=x+((now*30+k*52)%(cw+30))-15;ctx.beginPath();ctx.moveTo(lx,y+8);ctx.lineTo(lx+14,y);ctx.stroke()}
+  }
+  ctx.restore();
+}
 function drawHUD(){
   const [a,c]=st.p;
   ctx.textBaseline='alphabetic';
@@ -3001,6 +3792,9 @@ function drawHUD(){
     const full=p.to>=1&&!p.tkOn;
     ctx.fillStyle=nb>0?'#ff3b3b':p.tkOn?p.ch.col:full&&Math.floor(performance.now()/180)%2?'#fff':'#ffb347';
     ctx.fillRect(bx,70,bw*p.to,8);
+    /* on the white beat of the READY flash the flames step aside so the flash still reads */
+    const readyWhite=full&&Math.floor(performance.now()/180)%2===1;
+    if((p.streak||0)>=STREAK_FLAME_AT&&!p.tkOn&&nb<=0&&p.to>0&&!readyWhite)drawStreakFlames(bx,70,bw*p.to,1);   /* once the streak is hot, the whole filled part is covered */
     ctx.font='600 10px Inter, sans-serif';ctx.fillStyle=nb>0?'#ff3b3b':'rgba(238,243,247,.75)';
     ctx.fillText(p.tkOn?p.ch.tk.name:full?'TAKEOVER READY':'TAKEOVER',x,92);
   };
@@ -3034,11 +3828,14 @@ function draw(){
   if(amp>0)ctx.translate((Math.random()-.5)*amp,(Math.random()-.5)*amp);
   drawCourt();
   const swish=st&&st.phase==='goal'?Math.max(0,st.pt):0;
-  hoops.forEach((h,i)=>drawHoop(h,st&&st.ball.shot&&st.ball.shot.scored&&st.ball.shot.by.atk===i?swish:0));
+  {const rf=st&&st.replay&&st.replay.fr[st.replay.i],sav=[];
+   if(rf&&rf.h)hoops.forEach((h,i)=>{const r=rf.h[i];if(!r)return;sav[i]={r:h.rOff,b:h.bOff,nd:h.net.nodes.map(n=>[n.x,n.y])};h.rOff=r.r;h.bOff=r.b;h.net.nodes.forEach((n,k)=>{n.x=r.nd[2*k];n.y=r.nd[2*k+1]})});
+   hoops.forEach((h,i)=>drawHoop(h,st&&st.ball.shot&&st.ball.shot.scored&&st.ball.shot.by.atk===i?swish:0));
+   sav.forEach((v,i)=>{if(!v)return;const h=hoops[i];h.rOff=v.r;h.bOff=v.b;h.net.nodes.forEach((n,k)=>{n.x=v.nd[k][0];n.y=v.nd[k][1]})})}
   if(!st)return;
-  st.p.forEach(drawPlayer);
-  drawBall();
-  drawParts();
+  {let sv=null;if(st.replay){const f=st.replay.fr[st.replay.i];sv=[st.p,st.ball];st.p=f.p;st.ball=f.b}
+   st.p.forEach(drawPlayer);drawBall();
+   if(sv){st.p=sv[0];st.ball=sv[1]}else drawParts()}
   ctx.setTransform(dpr,0,0,dpr,0,0);
   drawVignette();
   drawBloom();
@@ -3050,7 +3847,7 @@ function draw(){
   }
   drawHUD();
   ctx.textAlign='center';
-  for(const m of st.msgs){
+  if(!st.replay)for(const m of st.msgs){
     ctx.globalAlpha=Math.max(0,1-m.t/1.1);ctx.fillStyle=m.col;
     ctx.font='700 26px Barlow Condensed, Arial Narrow, sans-serif';
     ctx.fillText(m.text,clamp(m.x,70,W-70),m.y-m.t*36);
@@ -3075,6 +3872,18 @@ function draw(){
     ctx.globalAlpha=al;ctx.fillStyle=bn.col;
     ctx.font='700 '+Math.round(52+26*(1-k))+'px Barlow Condensed, Arial Narrow, sans-serif';
     ctx.fillText(bn.text,W/2,196);ctx.globalAlpha=1;
+  }
+  if(st.replay){
+    const R=st.replay;
+    ctx.fillStyle='rgba(30,70,150,.10)';ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=3;ctx.strokeRect(3,3,W-6,H-6);
+    ctx.textAlign='left';ctx.font='700 22px Barlow Condensed, Arial Narrow, sans-serif';
+    if(Math.floor(performance.now()/450)%2===0){ctx.fillStyle='#ff4b4b';ctx.beginPath();ctx.arc(30,H-31,6,0,7);ctx.fill()}
+    ctx.fillStyle='#fff';ctx.fillText('REPLAY',44,H-24);
+    ctx.textAlign='center';ctx.fillStyle='#ffd166';ctx.font='700 26px Barlow Condensed, Arial Narrow, sans-serif';ctx.fillText('ANKLE BREAKER',W/2,H-24);
+    ctx.textAlign='right';ctx.fillStyle='rgba(255,255,255,.6)';ctx.font='600 12px Inter, sans-serif';ctx.fillText('press space to skip',W-16,H-26);
+    if(R.clock<.14){ctx.fillStyle='rgba(255,255,255,'+(1-R.clock/.14)*.8+')';ctx.fillRect(0,0,W,H)}
+    ctx.textAlign='center';
   }
   if(st.paused){
     ctx.fillStyle='rgba(8,16,26,.6)';ctx.fillRect(0,0,W,H);
@@ -3567,6 +4376,7 @@ function pauseScreen(){
 }
 window.addEventListener('keydown',e=>{
   if(e.code==='KeyP'&&!e.repeat){if(!net)togglePause();return}
+  if(st&&st.replay){e.preventDefault();if(e.code==='Space'&&!e.repeat)endReplay();return}
   const rows=KEYS.filter(k=>k[0]===e.code);
   if(!rows.length||!st)return;
   e.preventDefault();
@@ -3680,6 +4490,7 @@ function frame(ts){
   syncPads();
   const dt=Math.min(.033,(ts-last)/1000||0);last=ts;
   if(net&&net.role==='guest'){if(st){net.held=netHeld();crowdUpdate(dt);netPredict(dt);netInterp()}}else update(dt);
+  if(st&&!st.replay&&!st.paused&&st.phase!=='over')recFrame();
   hoopPhysics(dt);if(!st||!st.paused)updateParts(dt);crowdAudio();draw();
   requestAnimationFrame(frame);
 }
@@ -4051,7 +4862,7 @@ function netPredict(dt){
   if(p.dash>0)dir=p.dashDir;
   const sp=p.ch.spd*T(p,'spd',1)*(p.dash>0?2.3:1);
   p.vx+=(dir*sp-p.vx)*Math.min(1,dt*(air?4:9));
-  if(can&&pressedJ&&!air)p.vy=-p.ch.jump;
+  if(can&&pressedJ&&!air&&!st.ft)p.vy=-p.ch.jump;
   p.x=clamp(p.x+p.vx*dt,68,732);
   p.vy+=PG*dt;p.y+=p.vy*dt;
   if(p.y>=FLOOR){p.y=FLOOR;p.vy=0}
