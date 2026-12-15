@@ -5244,7 +5244,9 @@ function paintPlayer(p,ctx){
     ctx.beginPath();ctx.moveTo(x,ty);ctx.lineTo(x-6,ty-10);ctx.lineTo(x+6,ty-10);ctx.fill();
   }
   if(st.ft&&p===st.ft.p){if(p.ftg&&p.has&&!p.dunking&&!st.ball.shot&&p.ftg.stage<3)drawFTMeter(p)}
-  else if(p.meter&&!p.meter.euro)drawMeter(p);
+  else if(net?.role==='guest'&&p===st.p[1]){
+    if(net.held?.jump&&!p.meter?.euro&&(p.meter||net.earlyMeter))drawMeter(p,p.meter||net.earlyMeter);
+  }else if(p.meter&&!p.meter.euro)drawMeter(p);
   /* advanced pump fake: the real shot meter is shown for the length of the fake, its marker rising as the fake runs out */
   if(p.fakeLock&&p.fakeT>0&&!p.meter){
     /* the normal shot meter: the marker rises and falls over the fake the way it does over a jump (top at the middle) */
@@ -5254,8 +5256,8 @@ function paintPlayer(p,ctx){
     drawMeter(p);p.meter=null;
   }
 }
-function drawMeter(p){
- const o=st.p[1-p.idx],m=p.meter,t=liveTiers(p,o);
+function drawMeter(p,m=p.meter){
+ const o=st.p[1-p.idx],t=liveTiers(p,o);
  const err=m.fakeError??(p.vy/p.ch.jump-m.ideal);
  const x=Math.round(clamp(p.x-p.ad*37,12,W-12)),y=FLOOR-165;
  const scale=92,marker=y-clamp(err*scale,-84,32);
@@ -6483,11 +6485,12 @@ window.addEventListener('keydown',e=>{
       if(taps[code]&&now-taps[code]<260){inp.dash=1;taps[code]=0}else taps[code]=now;
     }
   }
+  netInputChanged();
 });
 window.addEventListener('keyup',e=>{
-  if(KEYS.some(k=>k[0]===e.code)){down.delete(e.code);if(st)e.preventDefault()}
+  if(KEYS.some(k=>k[0]===e.code)){down.delete(e.code);if(st)e.preventDefault();netInputChanged()}
 });
-window.addEventListener('blur',()=>{down.clear();for(const pd of pads)pd.l=pd.r=pd.jump=0});
+window.addEventListener('blur',()=>{down.clear();for(const pd of pads)pd.l=pd.r=pd.jump=0;netInputChanged()});
 document.querySelectorAll('.pad').forEach(padEl=>{
   const idx=+padEl.dataset.p,pd=pads[idx];
   padEl.querySelectorAll('button').forEach(btn=>{
@@ -6506,9 +6509,10 @@ document.querySelectorAll('.pad').forEach(padEl=>{
         const inp=net&&net.role==='guest'?net.oneshot:(st.p[idx]||{}).inp;
         if(inp)inp[k]=1;
       }
+      netInputChanged();
       try{btn.setPointerCapture(e.pointerId)}catch(_){}
     };
-    const off=e=>{e.preventDefault();btn.classList.remove('on');if(k in pd)pd[k]=0};
+    const off=e=>{e.preventDefault();btn.classList.remove('on');if(k in pd)pd[k]=0;netInputChanged()};
     btn.addEventListener('pointerdown',on);
     btn.addEventListener('pointerup',off);
     btn.addEventListener('pointercancel',off);
@@ -6587,7 +6591,11 @@ let last=0;
 function frame(ts){
   syncPads();
   const dt=Math.min(.033,(ts-last)/1000||0);last=ts;
-  if(net&&net.role==='guest'){if(st){net.held=netHeld();crowdUpdate(dt);netPredict(dt);netInterp()}}else update(dt);
+  if(net&&net.role==='guest'){if(st){net.held=netHeld();crowdUpdate(dt);netPredict(dt);netInterp(dt)} }else{
+    if(net)netHostInput();
+    update(dt);
+    if(net?.role==='host'&&net.started)net.ack=net.inSeq;
+  }
   if(st&&!net&&!st.replay&&!st.paused&&st.phase!=='over')recFrame();
   hoopPhysics(dt);if(!st||!st.paused)updateParts(dt);crowdAudio();draw();
   requestAnimationFrame(frame);
@@ -6642,6 +6650,7 @@ class HoopRoom {
     ws.onopen = () => { if (this.ws === ws) this.onEvent({ type: 'open' }); };
     ws.onmessage = e => {
       if (this.ws !== ws) return;
+      this.lastBytes=e.data.length;
       let msg; try { msg = JSON.parse(e.data); } catch { return; }
       if (msg.type === 'msg') this.onMessage(msg.data);
       else if (msg.type === 'joined') this.onEvent({ type: 'joined' });
@@ -6816,8 +6825,11 @@ function netBegin(a,b,pk,sk){
   startMatch(a,b,netOnEnd,true);
   pickup=keep;shotClockOn=keepS;
   const pb=document.getElementById('pause');pb.textContent='Quit';pb.hidden=false;
-  me.started=true;me.over=false;me.buf=[];fxOut=[];
-  if(!me.timers.length)me.timers.push(setInterval(netTick,me.role==='host'?33:25));
+  Object.assign(me,{started:true,over:false,buf:[],hist:[],sent:new Map(),base:null,patchBase:null,keys:null,
+    errX:0,errY:0,jp:false,lastH:'',oneshot:{},ack:me.inSeq,jumpQueue:[],gotAt:0,prevPhase:null,
+    delay:42,jitter:0,clock:null,renderTime:null,rtt:0,earlyMeter:null,dashUntil:0,lastAck:-1});
+  fxOut=[];
+  if(!me.timers.length)me.timers.push(setInterval(netTick,me.role==='host'?NET_TICK:16));
 }
 function teamIndexOf(ci){return TEAM_LIST.findIndex(t=>t.id===CH[ci].team)}
 function netSendPick(){if(net)net.room.send({t:'pick',ch:flow.ch}).catch(()=>{})}
@@ -6828,7 +6840,7 @@ function netPickChanged(){
 }
 function netSetReady(v){
   const me=net;if(!me)return;
-  me.myReady=v;me.room.send({t:'ready',v}).catch(()=>{});
+  me.myReady=v;me.room.send({t:'ready',v,ver:2}).catch(()=>{});
   netMaybeStart();
   if(!st)pickScreen();
 }
@@ -6845,10 +6857,14 @@ function netRematch(){
   netBegin(flow.ch,flow.ch2,pickup,shotClockOn);
 }
 /* host: the full match state. guest: held keys (numbered so late ones are ignored) plus one-shot actions, which are never dropped */
-function netSerialize(){
+function netSerialize(compact=false){
   const P=st.p;
   return JSON.stringify(st,function(k,v){
     if(k==='cb'||k==='ai'||k==='inp')return undefined;
+    if(compact){
+      if((this===P[0]||this===P[1])&&(k==='sp'||k==='ch'||k==='dribbleSample'))return undefined;
+      if(typeof v==='number'&&!Number.isInteger(v))return Math.round(v*1000)/1000;
+    }
     if(this===P)return v;
     if(v===P[0])return '@0';
     if(v===P[1])return '@1';
@@ -6864,34 +6880,102 @@ function netHeld(){
   if(pads[0].l)h.l=1;if(pads[0].r)h.r=1;if(pads[0].jump)h.jump=1;
   return h;
 }
+// The relay uses an ordered WebSocket. Keep a clean baseline separate from
+// the objects the renderer mutates. Periodic full frames also repair gaps.
+function netFields(s){
+ const {p,ball,...game}=s;
+ return [game,p[0],p[1],ball];
+}
+function netPacket(me,now){
+ const q=++me.seq,fx=fxOut;fxOut=[];
+ const out={t:'s',q,fx,ack:me.ack,age:me.ack===me.inSeq?Math.round(now-me.gotAt):0,ms:Math.round(now)};
+ if(!me.compact){out.s=netSerialize();return out}
+ const data=netFields(JSON.parse(netSerialize(true)));
+ const prev=me.patchBase;
+ if(!prev||q%30===0)out.full=data;
+ else out.diff=data.map((part,i)=>{
+    const changes={},removed=[],old=prev[i];
+    for(const k of Object.keys(part)){
+      const v=part[k];
+      if(v===old[k]||v&&typeof v==='object'&&JSON.stringify(v)===JSON.stringify(old[k]))continue;
+      changes[k]=v;
+    }
+    for(const k of Object.keys(old))if(!Object.hasOwn(part,k))removed.push(k);
+    return [changes,removed];
+ });
+ me.patchBase=data;
+ return out;
+}
+function netUnpack(me,d){
+ if(d.s)return JSON.parse(d.s);
+ if(d.full)me.base=d.full;
+ else if(d.diff&&me.base&&d.q===me.snapSeq+1){
+   d.diff.forEach(([changes,removed],i)=>{
+     const row=me.base[i];for(const k of removed)delete row[k];
+     Object.assign(row,changes);
+   });
+ }else{me.base=null;return null}
+ const [game,a,b,ball]=me.base;
+ return {...game,p:[a,b],ball};
+}
+// If a press and release arrive in the same batch, expose both edges to the host.
+function netHostInput(){
+ const me=net;
+ if(me?.role!=='host'||!me.started||!st||!me.jumpQueue.length)return;
+ st.p[1].inp.jump=me.jumpQueue.shift();
+}
+function netInputChanged(){
+ if(net?.role==='guest'&&net.started)netTick();
+}
 function netTick(){
-  const me=net;if(!me||!me.started||!st||me.inFlight>=4)return;
-  let body;
-  if(me.role==='host'){me.seq++;const fx=fxOut;fxOut=[];body={t:'s',q:me.seq,s:netSerialize(),fx,ack:me.inSeq}}
-  else{
-    /* inputs go out only when they change, plus a heartbeat, to keep request volume down */
-    const a=Object.keys(me.oneshot),h=netHeld(),hs=JSON.stringify(h),now=performance.now();
-    if(!a.length&&hs===me.lastH&&now-me.lastSend<100)return;
-    me.lastH=hs;me.lastSend=now;me.oneshot={};me.seq++;body={t:'i',q:me.seq,h,a};
-  }
-  me.inFlight++;
-  me.room.send(body).catch(()=>{}).finally(()=>{me.inFlight--});
+ const me=net;if(!me||!me.started||!st||me.inFlight>=4)return;
+ const now=performance.now();
+ let body;
+ if(me.role==='host'){
+   // Don't put another obsolete frame behind a congested socket.
+   if(me.room.ws?.bufferedAmount>16384){
+     if(fxOut.length>72)fxOut=fxOut.slice(-72);
+     return;
+   }
+   body=netPacket(me,now);
+ }else{
+   const a=Object.keys(me.oneshot),h=netHeld(),hs=JSON.stringify(h);
+   if(!a.length&&hs===me.lastH&&now-me.lastSend<100)return;
+   me.lastH=hs;me.lastSend=now;me.oneshot={};me.held=h;
+   body={t:'i',q:++me.seq,h,a};
+   me.sent.set(me.seq,now);
+   if(me.sent.size>64)me.sent.delete(me.sent.keys().next().value);
+   if(a.includes('dash')&&st.phase==='play'&&!st.ft&&st.p[1].dashCd<=0&&st.p[1].y>=FLOOR){
+     me.dashUntil=now+260;me.dashSeq=me.seq;me.dashDir=h.r-h.l||st.p[1].face;
+   }
+ }
+ me.inFlight++;
+ me.room.send(body).catch(()=>{me.patchBase=null}).finally(()=>{me.inFlight--});
 }
 function netMsg(d){
   const me=net;if(!me||!d)return;
   if(d.t==='pick'){flow.ch2=d.ch;if(me.role==='guest'&&d.ch===flow.ch){flow.ch=CH.findIndex((_,k)=>k!==d.ch);netSendPick()}flow.pg.op.l=teamIndexOf(d.ch);if(!st)pickScreen();return}
-  if(d.t==='ready'){me.oppReady=!!d.v;if(!st)pickScreen();netMaybeStart();return}
+  if(d.t==='ready'){if(d.ver===2)me.compact=true;me.oppReady=!!d.v;if(!st)pickScreen();netMaybeStart();return}
   if(me.role==='guest'){
     if(d.t==='start')netBegin(d.ch,d.ch2,!!d.pk,!!d.sk);
     else if(d.t==='s'&&st&&me.started){
-      if(d.fx&&d.fx.length)netFxApply(d.fx);
-      const dn=performance.now();if(NETDBG.last)NETDBG.gap=Math.max(NETDBG.gap,dn-NETDBG.last);NETDBG.last=dn;NETDBG.n++;NETDBG.bytes+=d.s.length;
-      if(d.q>me.snapSeq){me.snapSeq=d.q;netApply(JSON.parse(d.s),d.ack)}
+      if(d.q<=me.snapSeq)return;
+      const s=netUnpack(me,d);if(!s)return;
+      const dn=performance.now();
+      if(NETDBG.last)NETDBG.gap=Math.max(NETDBG.gap,dn-NETDBG.last);
+      NETDBG.last=dn;NETDBG.n++;NETDBG.bytes+=d.s?.length||me.room.lastBytes||0;
+      me.snapSeq=d.q;netApply(s,d,dn);
+      if(d.fx?.length)netFxApply(d.fx);
     }
   }else if(me.role==='host'){
     if(d.t==='i'&&st&&me.started){
       const n=st.p[1].inp;
-      if(d.q>me.inSeq){me.inSeq=d.q;n.l=d.h.l?1:0;n.r=d.h.r?1:0;n.jump=d.h.jump?1:0}
+      if(d.q<=me.inSeq)return;
+      me.gotAt=performance.now();
+      me.inSeq=d.q;n.l=d.h.l?1:0;n.r=d.h.r?1:0;
+      const jump=d.h.jump?1:0;
+      if((me.jumpQueue.at(-1)??n.jump)!==jump)me.jumpQueue.push(jump);
+      if(me.jumpQueue.length>4)me.jumpQueue.splice(0,2);
       for(const a of d.a||[])if(a==='steal'||a==='sup'||a==='dash'||a==='fake')n[a]=1;
     }
   }
@@ -6905,78 +6989,134 @@ if(/[?&]debugnet/.test(location.search)){
   let lastN=0;
   setInterval(()=>{
     const n=NETDBG.n-lastN;lastN=NETDBG.n;
-    el.textContent=`snaps/s ${n}\navg KB ${n?(NETDBG.bytes/NETDBG.n/1024).toFixed(1):'-'}\nmax gap ms ${NETDBG.gap.toFixed(0)}`;
+    el.textContent=`snaps/s ${n}\navg KB ${n?(NETDBG.bytes/NETDBG.n/1024).toFixed(1):'-'}\nmax gap ms ${NETDBG.gap.toFixed(0)}\nrtt ms ${Math.round(net?.rtt||0)}  buffer ms ${Math.round(net?.delay||0)}`;
     NETDBG.gap=0;
   },1000);
 }
-/* guest: take the host's state. The guest's own player keeps its locally predicted movement and only drifts toward the host's */
-function netApply(s,ack){
-  const me=net,P=st.p,own=1;
-  const fix=v=>{
+// Only predict ordinary movement. Scripted moves, contact and possessions
+// are always resolved on the host.
+function netScripted(p){
+ return st.phase!=='play'||st.ft||st.ftWait>0||p.stun>0||p.fall||p.dunking||p.hang>0||
+   p.push||p.stepJump>0||p.stepShot||p.meter?.euro||p.pend||p.anim?.finish||p.fakeLock||st.hitstop>0;
+}
+function netApply(s,d,now){
+ const me=net,P=st.p,p=P[1],hp=s.p[1],ack=d.ack;
+ const stamp=d.ms??now,prev=me.buf.at(-1);
+ const reset=me.prevPhase!==s.phase||!prev||now-prev.arrival>300||stamp-prev.t>300;
+ const locked=netScripted(p);
+ const fix=v=>{
     if(v==='@0')return P[0];
     if(v==='@1')return P[1];
     if(Array.isArray(v))return v.map(fix);
     if(v&&typeof v==='object'){const o={};for(const k of Object.keys(v))o[k]=fix(v[k]);return o}
     return v;
-  };
-  const skip={x:1,y:1,vx:1,vy:1,jp:1};
-  for(const k of Object.keys(s)){
-    if(k==='p'){
-      for(let i=0;i<2;i++){
-        const sp=s.p[i];if(!sp)continue;
-        for(const f of Object.keys(sp)){if(i===own&&skip[f])continue;P[i][f]=fix(sp[f])}
-      }
-    }else st[k]=fix(s[k]);
-  }
-  /* correct our own player: compare the host's position with our prediction for the same input, then shift the prediction */
-  const hp=s.p[own],mine=P[own];
-  if(hp&&ack!==undefined){
-    let k=-1;for(let i=me.hist.length-1;i>=0;i--)if(me.hist[i].q===ack){k=i;break}
-    if(k>=0){
-      const h=me.hist[k],dx=hp.x-h.x,dy=hp.y-h.y;
-      if(Math.abs(dx)<3&&Math.abs(dy)<3){}else{
-      me.errX+=dx;me.errY+=dy;
-      for(let i=k;i<me.hist.length;i++){me.hist[i].x+=dx;me.hist[i].y+=dy}
-      me.hist.splice(0,k);
-    }}
-  }
-  me.buf.push({t:performance.now(),x0:s.p[0].x,y0:s.p[0].y,bx:s.ball.x,by:s.ball.y});
-  if(me.buf.length>8)me.buf.shift();
-  if(st.phase==='over'&&!me.over){me.over=true;netOnEnd(netResult())}
-  else if(st.phase!=='over')me.over=false;
+ };
+ if(!reset){
+   const deviation=Math.abs((now-prev.arrival)-(stamp-prev.t));
+   me.jitter+=.14*(Math.min(90,deviation)-me.jitter);
+   const target=clamp(39+1.8*me.jitter,39,85);
+   me.delay+=(target-me.delay)*(target>me.delay?.35:.06);
+   me.clock=Math.min(now-stamp,me.clock+.12);
+ }else{
+   me.buf=[];me.hist=[];me.clock=now-stamp;me.renderTime=null;me.jitter=0;me.delay=42;
+ }
+ if(ack&&me.sent.has(ack)&&ack!==me.lastAck&&d.age!==undefined){
+   const sample=clamp(now-me.sent.get(ack)-d.age,0,600);
+   me.rtt=me.rtt ? .8*me.rtt+.2*sample : sample;
+ }
+ me.lastAck=ack;
+ if(ack>=me.dashSeq)me.dashUntil=0;
+ const local={x:p.x,y:p.y,vx:p.vx,vy:p.vy};
+ for(const key of Object.keys(s))if(key!=='p')st[key]=fix(s[key]);
+ for(let i=0;i<2;i++){
+   const row=s.p[i],q=P[i];
+   for(const key of Object.keys(row))if(key!=='sp')q[key]=fix(row[key]);
+   if(me.keys)for(const key of me.keys[i])if(!Object.hasOwn(row,key))delete q[key];
+ }
+ me.keys=s.p.map(row=>Object.keys(row).filter(k=>!['inp','ch','sp','ai'].includes(k)));
+ me.prevPhase=s.phase;
+ // A held key can span many snapshots. Match time within that input,
+ // instead of comparing every snapshot with the newest sample of the key.
+ const then=me.sent.has(ack)&&d.age!==undefined?me.sent.get(ack)+d.age:now-me.rtt;
+ let match=null,best=55;
+ if(!reset&&!locked&&!netScripted(p)){
+   for(let j=me.hist.length-1;j>=0;j--){
+     const h=me.hist[j],diff=Math.abs(h.t-then);
+     if(h.q<=ack&&diff<best){best=diff;match=h}
+     if(h.t<then-55)break;
+   }
+ }
+ if(match&&Math.hypot(hp.x-match.x,hp.y-match.y)<82){
+   Object.assign(p,local);
+   me.errX=hp.x-match.x;me.errY=hp.y-match.y;
+   if(Math.abs(me.errX)<1.6)me.errX=0;
+   if(Math.abs(me.errY)<2)me.errY=0;
+   // Carry each correction into later history once, including pending movement.
+   if(hp.y===FLOOR&&match.y<FLOOR-8&&p.vy<0&&me.seq===ack&&!p.meter)p.vy=hp.vy;
+ }else if(!reset&&!locked&&!netScripted(p)&&ack<me.seq&&!match&&me.hist.length&&now-me.hist[0].t<350){
+   Object.assign(p,local);
+ }else{
+   me.errX=me.errY=0;me.hist=[];
+ }
+ me.buf.push({t:stamp,arrival:now,x0:s.p[0].x,y0:s.p[0].y,x1:hp.x,y1:hp.y,
+   bx:s.ball.x,by:s.ball.y,owner:s.ball.owner,state:s.ball.state,scripted:!!netScripted(p)});
+ if(me.buf.length>12)me.buf.shift();
+ if(st.phase==='over'&&!me.over){me.over=true;netOnEnd(netResult())}
+ else if(st.phase!=='over')me.over=false;
 }
-/* guest: move own player right away from local input, using the same movement rules the host uses */
 function netPredict(dt){
-  const p=st.p[1],me=net;
-  if(!me||me.role!=='guest')return;
-  /* ease in the pending correction: big errors snap, small ones glide over a few frames */
-  if(Math.abs(me.errX)>60||Math.abs(me.errY)>60){p.x+=me.errX;p.y+=me.errY;me.errX=0;me.errY=0}
-  else{const cx=me.errX*0.2,cy=me.errY*0.2;p.x+=cx;p.y+=cy;me.errX-=cx;me.errY-=cy}
-  if(st.phase!=='play'||p.dunking||p.hang>0)return;
-  const inp=me.held||{l:0,r:0,jump:0};
-  const can=p.stun<=0&&!(st.ftWait>0)&&!(st.ft&&p!==st.ft.p);
-  const air=p.y<FLOOR;
-  const pressedJ=!!inp.jump&&!me.jp;me.jp=!!inp.jump;
-  let dir=can?((inp.r||0)-(inp.l||0)):0;
-  if(p.dash>0)dir=p.dashDir;
-  p.vx=groundVelocity(p,dir,dt,air);
-  if(can&&pressedJ&&!air&&!st.ft)p.vy=-p.ch.jump;
-  p.x=clamp(p.x+p.vx*dt,68,732);
-  p.vy+=PG*dt;p.y+=p.vy*dt;
-  if(p.y>=FLOOR){p.y=FLOOR;p.vy=0}
-  me.hist.push({q:me.seq,x:p.x,y:p.y});
-  if(me.hist.length>120)me.hist.shift();
+ const p=st.p[1],me=net,inp=me.held,now=performance.now();
+ const pressed=!!inp.jump&&!me.jp;me.jp=!!inp.jump;
+ if(p.meter||!inp.jump||!p.has||netScripted(p)||now>(me.earlyMeter?.until||0))me.earlyMeter=null;
+ if(netScripted(p))return;
+ const gain=1-Math.exp(-dt*17);
+ const dx=me.errX*gain,dy=me.errY*gain;
+ p.x+=dx;p.y=Math.min(FLOOR,p.y+dy);
+ me.errX-=dx;me.errY-=dy;
+ for(const h of me.hist){h.x+=dx;h.y=Math.min(FLOOR,h.y+dy)}
+ const air=p.y<FLOOR-1,localDash=now<me.dashUntil;
+ let dir=inp.r-inp.l;
+ if(p.dash>0)dir=p.dashDir;
+ if(localDash)dir=me.dashDir;
+ const model=localDash?{...p,dash:.1}:p;
+ p.vx=groundVelocity(model,dir,dt,air);
+ if(pressed&&!air&&!p.meter){
+   p.vy=-p.ch.jump;
+   // Local display only. The host chooses the finish, release grade and result.
+   if(p.has)me.earlyMeter={ideal:idealOf(p,st.p[0]),until:now+clamp(me.rtt+90,160,340)};
+ }
+ if(!air&&!p.meter)p.face=p.has?p.ad:dir||p.face;
+ p.x=clamp(p.x+p.vx*dt,68,732);
+ p.vy+=PG*dt;p.y+=p.vy*dt;
+ if(p.y>=FLOOR){p.y=FLOOR;p.vy=0}
+ me.hist.push({t:now,q:me.seq,x:p.x,y:p.y});
+ while(me.hist.length>1&&now-me.hist[0].t>650)me.hist.shift();
 }
-/* guest: show the opponent and ball a little behind real time, interpolated between snapshots */
-function netInterp(){
-  const me=net,b=me&&me.buf;if(!b||b.length<2)return;
-  const rt=performance.now()-100;
-  let i=b.length-2;while(i>0&&b[i].t>rt)i--;
-  const a=b[i],c=b[i+1];
-  const k=clamp((rt-a.t)/Math.max(1,c.t-a.t),0,1);
-  const L=(u,v)=>u+(v-u)*k;
-  st.p[0].x=L(a.x0,c.x0);st.p[0].y=L(a.y0,c.y0);
-  st.ball.x=L(a.bx,c.bx);st.ball.y=L(a.by,c.by);
+function netInterp(dt){
+ const me=net,b=me.buf;if(!b.length)return;
+ const p=st.p[1],ball=st.ball;
+ // Display by host time, not packet arrival time, so bursts don't speed up the ball.
+ const target=performance.now()-me.clock-me.delay;
+ const rt=me.renderTime=Math.max(me.renderTime??target,target);
+ let i=b.length-1;while(i>0&&b[i].t>rt)i--;
+ const a=b[i],c=b[Math.min(i+1,b.length-1)];
+ const k=clamp((rt-a.t)/Math.max(1,c.t-a.t),0,1);
+ const mix=(x,y)=>x+(y-x)*k;
+ st.p[0].x=mix(a.x0,c.x0);st.p[0].y=mix(a.y0,c.y0);
+ if(netScripted(p)&&a.scripted&&c.scripted){
+   p.x=mix(a.x1,c.x1);p.y=mix(a.y1,c.y1);
+ }
+ if(ball.owner===p&&ball.state==='held'&&st.phase==='play'&&!st.ft&&!p.dunking){
+   if(handling(p)){
+     const f=handleFrame(p);ball.x=f.x;ball.y=f.y;
+   }else if(p.meter||p.pend||p.anim||me.earlyMeter){
+     const hp=handPos(p);ball.x=hp.x;ball.y=hp.y-4;
+   }else{
+     const last=b.at(-1);ball.x=last.bx+p.x-last.x1;ball.y=last.by+p.y-last.y1;
+   }
+ }else if(a.owner===c.owner&&a.state===c.state&&c.state===ball.state&&c.owner===b.at(-1).owner){
+   ball.x=mix(a.bx,c.bx);ball.y=mix(a.by,c.by);
+ }
 }
 function netResult(){
   const mine=net.role==='host'?0:1,a=st.p[mine],c=st.p[1-mine];
