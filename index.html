@@ -2182,6 +2182,12 @@ function stepPlayer(p,o,inp,dt,act){
     p.dashShot=null;
     if(p.has&&!p.dunking&&p.dashT<=.4){const ds=p.dashDir===-p.ad?'fadeaway':'pullup';p.dashShot=ds;p.anim={n:ds,t:0,d:ANIMS[ds].d,slow:.45}}
     else if(o.fakeT>0&&Math.abs(o.x-p.x)<140&&p.dash<=0)p.bit=true;
+    // Catch up a delayed defensive jump without changing hand size or basket protection.
+    const press=netAction(p);
+    if(!p.has&&press?.view&&!st.ft&&(o.meter||st.ball.shot)){
+      const lead=clamp((press.age-16)*.0005,0,.075);
+      p.y+=p.vy*lead+.5*PG*lead*lead;p.vy+=PG*lead;
+    }
     if(p.has&&!p.dunking){
       p.meter=newMeter(p,o);chooseSignature(p,p.meter);
       if(p.meter.move==='eurostep'||p.meter.move==='hopstep'){
@@ -2370,7 +2376,7 @@ function startHandle(p,o,k,dir){
  if(k==='behind')p.lane=0;
  if(k==='step')p.lane=(o.x-p.x)*p.ad<0&&Math.abs(o.x-p.x)<95?p.dash+.08:0;
  if(k==='snatch'||k==='behind'||k==='burst')p.step=0;
- if(k!=='hesi'&&k!=='drive')puffDust(p,-dir);
+ if(!p._predictOnly&&k!=='hesi'&&k!=='drive')puffDust(p,-dir);
 }
 function readHandle(p,o,dir){
  const changed=dir!==p.lastInput,prev=p.lastInput;
@@ -2633,7 +2639,7 @@ function atHorn(s){
   const decisive=deficit>=0&&s.pts>=deficit;
   const tight=Math.abs(s.margin)<=REVIEW_WINDOW;
   if(late)eraseAttempt(s);
-  if(!net&&decisive&&s.margin!=null&&(!late||tight)){
+  if((!net||net.role==="host")&&decisive&&s.margin!=null&&(!late||tight)){
     const title=deficit===s.pts?'GAME TYING SHOT':'GAME WINNER';
     const request={title,at:s.releaseAt,margin:s.margin,close:tight};
     if(tight){
@@ -2687,7 +2693,7 @@ function recFrame(){
   while(REC.length&&ts-REC[0].ts>7)REC.shift();
 }
 function startReplay(q=st.rpq){
-  st.rpq=null;if(!q||net||recOwner!==st)return false;
+  st.rpq=null;if(!q||net?.role==="guest"||recOwner!==st)return false;
   const fr=REC.filter(f=>f.ts>=q.at-1.28&&f.ts<=q.at+3.5);
   if(fr.length<2)return false;
   const release=fr.findIndex(f=>f.ts>=q.at);
@@ -2707,7 +2713,7 @@ function tickFilm(dt){
  if(tg>R.fr[R.fr.length-1].ts+.2)endReplay()
 }
 function endReplay(){
- if(!st?.replay)return;
+ if(!st?.replay||net?.role==="guest")return;
  st.replay=null;st.camera=null;
  if(st.review)ruleOnShot()
 }
@@ -2743,10 +2749,13 @@ function trySteal(p,o){
   if(p.has){shoveMove(p,o);return}
   /* the hand is checked where it is at the click, before the swipe starts */
   const hp=handPos(p),b=st.ball;
-  const handOn=o.has&&Math.hypot(hp.x-b.x,hp.y-b.y)<24;
+  const seen=netAction(p)?.view;
+  const handOn=o.has&&(Math.hypot(hp.x-b.x,hp.y-b.y)<24||!!(seen?.had&&seen.touch));
   p.stealCd=active(p,'I')?.48:.9;p.anim={n:'swipe',t:0,d:.22};
   /* a steal works if the hand reaches the ball, or if the body is close and facing the ball handler */
-  const bodyNear=Math.abs(p.x-o.x)<(active(p,'I')?66:48)&&Math.abs(p.y-o.y)<50&&(o.x-p.x)*p.face>=-8;
+  const reach=active(p,'I')?66:48;
+  const bodyNear=(Math.abs(p.x-o.x)<reach&&Math.abs(p.y-o.y)<50&&(o.x-p.x)*p.face>=-8)||
+    (seen?.had&&Math.abs(seen.dx)<reach&&Math.abs(seen.dy)<50&&seen.dx*seen.face>=-8);
   if(o.has&&o.protect<=0&&o.stun<=0&&!o.dunking&&o.y>=FLOOR-4&&(handOn||bodyNear)){
     const exposure=clamp(((o.load||0)-1.8)/2.6,0,1);
     const shield=handling(o)&&handleFrame(o).back&&!handOn?.38:1;
@@ -2822,7 +2831,11 @@ function releaseShot(p,o,dt=1/60){
     m.deep+=.32*(Number(range>340)-m.deep);
     m.drives+=.32*(Number(range<205)-m.drives);
   }
-  const meter=p.meter,e=p.vy/p.ch.jump-meter.ideal,u=Math.abs(e),sgn=e<0?-1:1;
+  const meter=p.meter;
+  const action=netAction(p);
+  const adjustment=action?.releaseVy!=null?
+    clamp((action.releaseVy-p.vy)/PG,-action.limit,action.limit):action?.adjust||0;
+  const e=(p.vy+PG*adjustment)/p.ch.jump-meter.ideal,u=Math.abs(e),sgn=e<0?-1:1;
   const h=hoops[p.atk],dist=Math.abs(p.x-h.x);
   const t=liveTiers(p,o),point=releasePoint(p);
   const start=finishMotion[meter.move]?carryPose(p):null;
@@ -4116,7 +4129,7 @@ function checkEnd(){
   }
   return false;
 }
-function resolveGround(a,c){
+function resolveGround(a,c,preview=false){
   const [left,right]=a.x<=c.x?[a,c]:[c,a];
   const gap=clamp(14*(left.ch.sc+right.ch.sc),26,33), overlap=gap-right.x+left.x;
   if(overlap<=0)return;
@@ -4129,7 +4142,7 @@ function resolveGround(a,c){
     const give=clamp((closing-70)*.115,0,48);
     const v=(left.x<=68&&base<0||right.x>=732&&base>0)?0:base;
     left.vx=v-give*mr/(ml+mr);right.vx=v+give*ml/(ml+mr);
-    if(closing>215&&!st.bodyWait){
+    if(!preview&&closing>215&&!st.bodyWait){
       st.bodyWait=.28;sfxBump(clamp(closing/520,.25,.85));
       for(const q of [left,right])q.rx={t:0,d:.23,m:clamp(closing/(620*massOf(q.ch)),.15,.72),dir:q===left?-1:1};
     }
@@ -4336,6 +4349,8 @@ function ftTick(p,o,dt,press){
  const u=(g.t/g.per)%1;
  g.pos=g.stage===1?1-Math.abs(2*u-1):Math.abs(2*u-1);
  if(!press)return;
+ const view=netAction(p)?.view;
+ if(view&&view.ft===g&&view.stage===g.stage)g.pos=view.pos;
  if(g.stage===1){
    g.x1=g.pos;g.d1=Math.abs(2*g.pos-1);g.stage=2;g.t=0;g.pos=1;
    g.per=.78*a.rhythm;g.fl=.22;sfx('tick');
@@ -5544,7 +5559,7 @@ function draw(){
     if(Math.floor(performance.now()/450)%2===0){ctx.fillStyle='#ff4b4b';ctx.beginPath();ctx.arc(30,H-31,6,0,7);ctx.fill()}
     ctx.fillStyle='#fff';ctx.fillText('REPLAY',44,H-24);
     ctx.textAlign='center';ctx.fillStyle='#ffd166';ctx.font='700 26px Barlow Condensed, Arial Narrow, sans-serif';ctx.fillText(R.title,W/2,H-24);
-    ctx.textAlign='right';ctx.fillStyle='rgba(255,255,255,.6)';ctx.font='600 12px Inter, sans-serif';ctx.fillText('space or tap to skip',W-16,H-26);
+    ctx.textAlign='right';ctx.fillStyle='rgba(255,255,255,.6)';ctx.font='600 12px Inter, sans-serif';ctx.fillText(net?.role==='guest'?'host controls replay':'space or tap to skip',W-16,H-26);
     if(R.clock<.14){ctx.fillStyle='rgba(255,255,255,'+(1-R.clock/.14)*.8+')';ctx.fillRect(0,0,W,H)}
     ctx.textAlign='center';
   }
@@ -5736,8 +5751,9 @@ function pickScreen(){
     const status=ready?(opp?'Starting…':'Waiting for your friend to be ready…'):'Pick your player, then press Ready';
     showScreen(`<div class="card xl"><h2>Choose your player</h2>
     <div class="tcols one">${teamBlock('ch','l',i=>flow.ch===i,null,i=>i===flow.ch2,true)}</div>
-    <p class="netmsg">${friend}</p><p class="netmsg">${status}</p>
-    <div class="row"><button class="btn" data-act="back" type="button">Back</button><button class="btn primary" data-act="go" type="button" ${ready?'disabled':''}>${ready?'Ready ✓':'Ready'}</button></div></div>`);
+    ${typeof RTCPeerConnection==='undefined'?'':'<label class="small"><input type="checkbox" id="directMode" '+(me.directAllowed?'checked ':'')+(ready?'disabled':'')+'> Direct play · Your friend may see your IP. Uncheck for relay only.</label>'}
+    <p class="netmsg">${friend}</p><p class="small">${netRulesText()}</p><p class="netmsg">${status}</p>
+    <div class="row"><button class="btn" data-act="back" type="button">Back</button><button class="btn primary" data-act="go" type="button" ${ready||me.role==='guest'&&!me.rules?'disabled':''}>${ready?'Ready ✓':'Ready'}</button></div></div>`);
     return;
   }
   if(flow.mode==='tour'){
@@ -6073,7 +6089,7 @@ scr.addEventListener('click',e=>{
   else if(act==='createroom')netCreate();
   else if(act==='joinpage')joinScreen();
   else if(act==='joincode')netJoin((document.getElementById('roomcode')||{}).value);
-  else if(act==='leaveroom'){netLeave();homeScreen()}
+  else if(act==='leaveroom'){netLeaveMatch()}
   else if(act==='netrematch')netRematch();
   else if(act==='tour'){flow.mode='tour';pickScreen()}
   else if(act==='pick')pickScreen();
@@ -6136,6 +6152,7 @@ function showBinds(){
   el.innerHTML=st.two
     ?'<div class="bgrid"><span><b>P1</b> <kbd>A</kbd><kbd>D</kbd> move</span><span><b>P2</b> <kbd>←</kbd><kbd>→</kbd> move</span><span><b>P1</b> <kbd>W</kbd> hold to jump, release in the green band</span><span><b>P2</b> <kbd>↑</kbd> hold to jump, release in the green band</span><span><b>P1</b> <kbd>S</kbd> fake &middot; <kbd>B</kbd> steal &middot; <kbd>V</kbd> takeover</span><span><b>P2</b> <kbd>↓</kbd> fake &middot; <kbd>L</kbd> steal &middot; <kbd>K</kbd> takeover</span><span>double-tap a direction to dash</span><span><kbd>P</kbd> pause</span></div>'
     :'<div class="bgrid"><span><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> move</span><span>hold <kbd>↑</kbd> or <kbd>W</kbd> to jump, release in the green band</span><span><kbd>Shift</kbd> or double-tap to dash</span><span><kbd>↓</kbd> or <kbd>S</kbd> pump fake</span><span><kbd>L</kbd> steal</span><span><kbd>K</kbd> takeover</span><span><kbd>P</kbd> pause</span></div>';
+  if(net)el.innerHTML=el.innerHTML.replace('<span><kbd>P</kbd> pause</span>','');
   el.classList.add('on');
 }
 function hideBinds(){const el=document.getElementById('binds');if(el)el.classList.remove('on')}
@@ -6591,13 +6608,14 @@ let last=0;
 function frame(ts){
   syncPads();
   const dt=Math.min(.033,(ts-last)/1000||0);last=ts;
+  if(net?.recovering){draw();drawLink();requestAnimationFrame(frame);return}
   if(net&&net.role==='guest'){if(st){net.held=netHeld();crowdUpdate(dt);netPredict(dt);netInterp(dt)} }else{
     if(net)netHostInput();
     update(dt);
-    if(net?.role==='host'&&net.started)net.ack=net.inSeq;
+    if(net?.role==='host'){net.action=null;netSchedule(net,performance.now())}
   }
-  if(st&&!net&&!st.replay&&!st.paused&&st.phase!=='over')recFrame();
-  hoopPhysics(dt);if(!st||!st.paused)updateParts(dt);crowdAudio();draw();
+  if(st&&net?.role!=="guest"&&!st.replay&&!st.paused&&st.phase!=='over')recFrame();
+  hoopPhysics(dt);if(!st||!st.paused)updateParts(dt);crowdAudio();draw();if(net)drawLink();
   requestAnimationFrame(frame);
 }
 /* ---------- online two-player ----------
@@ -6655,14 +6673,13 @@ class HoopRoom {
       if (msg.type === 'msg') this.onMessage(msg.data);
       else if (msg.type === 'joined') this.onEvent({ type: 'joined' });
       else if (msg.type === 'left') {
-        this.token = null;
         this.onEvent({ type: 'left' });
       }
     };
     ws.onclose = () => {
       if (this.ws !== ws) return;
       this.ws = null;
-      if (this.token) { this.token = null; this.onEvent({ type: 'error' }); }
+      if (this.token) this.onEvent({ type: 'error' });
     };
     ws.onerror = () => {};
   }
@@ -6727,6 +6744,9 @@ function netFxApply(list){
 }
 
 let net=null;
+document.addEventListener('change',event=>{
+ if(event.target.id==='directMode'&&net&&!net.started&&!net.myReady)net.directAllowed=event.target.checked;
+});
 function netScreen(title,sub,code,btns){
   showScreen(`<div class="card menu"><p class="eyebrow">Online</p><h2>${title}</h2>${code?`<div class="roomcode">${code}</div>`:''}<p class="netmsg">${sub}</p>${btns||'<button class="btn" data-act="leaveroom" type="button">Cancel</button>'}</div>`);
 }
@@ -6767,16 +6787,131 @@ function joinScreen(err){
   <button class="btn" data-act="online" type="button">Back</button></div>`);
   const el=document.getElementById('roomcode');if(el)el.focus();
 }
+// The room carries signaling and remains available if the direct route fails.
+function netDirect(me){
+ const r=me.rtc;
+ return !!(r?.live&&r.control?.readyState==='open'&&r.motion?.readyState==='open');
+}
+function netRouteReset(me){
+ me.patchBase=null;me.directBase=null;me.keyPending=null;me.keysRTC=new Map();
+ me.nextSend=0;me.lastH='';me.clock=null;me.buf=[];me.period=0;me.wasShooting=false;me.jitter=0;me.loss=0;me.ping=null;me.pingAt=0;
+}
+function netDropRTC(me,notify=false){
+ const r=me.rtc;if(!r)return;
+ me.rtc=null;clearTimeout(r.timeout);
+ for(const ch of [r.control,r.motion])if(ch){ch.onclose=ch.onerror=ch.onmessage=ch.onopen=null;ch.close()}
+ r.pc.close();netRouteReset(me);
+ if(notify&&me.started&&!me.recovering){
+   me.room.send({t:'routeOff',id:me.session}).catch(()=>{});
+ }
+ // Replay unacknowledged input in order on the reliable relay. Sequence
+ // numbers make retransmissions harmless if the host already received them.
+ if(r.live&&me.role==='guest'&&net===me&&!me.recovering&&me.started){
+   for(const packet of me.unacked.values())me.room.send(packet).catch(()=>{});
+ }
+}
+function netTransport(me,body,fast=false){
+ if(netDirect(me)){
+   try{
+     const channel=fast?me.rtc.motion:me.rtc.control;
+     channel.send(JSON.stringify({...body,id:me.session}));
+     return Promise.resolve();
+   }catch{
+     netDropRTC(me,true);
+     if(fast)return Promise.resolve();
+   }
+ }
+ return me.room.send(body);
+}
+function netSetupRTC(me){
+ if(!me.directAllowed||!me.session||typeof RTCPeerConnection==='undefined'||me.rtc)return;
+ let pc;
+ try{pc=new RTCPeerConnection({iceServers:window.HOOP_ICE_SERVERS||[{urls:'stun:stun.cloudflare.com:3478'}]})}
+ catch{return}
+ const r=me.rtc={pc,id:me.session,queue:[],live:false,chain:Promise.resolve()};
+ const current=()=>net===me&&me.rtc===r&&me.session===r.id;
+ const fail=()=>{if(current())netDropRTC(me,true)};
+ const signal=data=>{if(current())me.room.send({t:'signal',id:r.id,...data}).catch(fail)};
+ function attach(ch){
+   if(!current()||!['control','motion'].includes(ch.label)||r[ch.label]){ch.close();return}
+   r[ch.label]=ch;
+   ch.onclose=ch.onerror=fail;
+   ch.onopen=()=>{
+     if(!current()||r.live||r.control?.readyState!=='open'||r.motion?.readyState!=='open')return;
+     // The control handshake is also proof the route works in both directions.
+     r.control.send(JSON.stringify({t:'probe',id:r.id}));
+   };
+   ch.onmessage=e=>{
+     if(!current()||typeof e.data!=='string'||e.data.length>256000)return;
+     let d;try{d=JSON.parse(e.data)}catch{return}
+     if(!d||d.id!==r.id)return;
+     if(d.t==='probe'){
+       r.control.send(JSON.stringify({t:'echo',id:r.id}));return;
+     }
+     if(d.t==='echo'){
+       if(!r.live){r.live=true;clearTimeout(r.timeout);netRouteReset(me);r.last=r.lastState=performance.now()}
+       return;
+     }
+     if(!r.live)return;
+     r.last=performance.now();
+     if(d.t==='s')r.lastState=r.last;
+     if(d.t==='ping'||d.t==='pong'||(me.role==='guest'?['s','effects'].includes(d.t):['i','keyAck'].includes(d.t)))netMsg(d);
+   };
+ }
+ pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'||pc.connectionState==='disconnected')fail()};
+ pc.onicecandidate=e=>{if(e.candidate)signal({ice:e.candidate.toJSON()})};
+ r.timeout=setTimeout(fail,10000);
+ r.signal=d=>{
+   r.chain=r.chain.then(async()=>{
+     if(!current())return;
+     if(d.ice){
+       if(pc.remoteDescription)await pc.addIceCandidate(d.ice);
+       else if(r.queue.length<64)r.queue.push(d.ice);
+     }else if(d.desc&&d.desc.type===(me.role==='host'?'answer':'offer')&&!pc.remoteDescription){
+       await pc.setRemoteDescription(d.desc);
+       for(const ice of r.queue)await pc.addIceCandidate(ice);
+       r.queue=[];
+       if(me.role==='guest'){
+         await pc.setLocalDescription(await pc.createAnswer());signal({desc:pc.localDescription});
+       }
+     }
+   }).catch(fail);
+ };
+ try{
+   if(me.role==='host'){
+     attach(pc.createDataChannel('control',{ordered:true}));
+     attach(pc.createDataChannel('motion',{ordered:false,maxRetransmits:0}));
+     pc.createOffer().then(o=>pc.setLocalDescription(o)).then(()=>signal({desc:pc.localDescription})).catch(fail);
+   }else pc.ondatachannel=e=>attach(e.channel);
+ }catch{fail()}
+}
+// Send once per rendered host frame at most. Feedback is filtered so a
+// single late packet does not slow the match for the next few seconds.
+function netSchedule(me,now){
+ if(!me.room.token||!me.started||!st||me.recovering||now+1<(me.nextSend||0))return;
+ const rtt=me.ping??me.rtt,noise=me.remoteJitter||0,loss=me.remoteLoss||0;
+ const rate=st.phase==='over'?5:st.replay?30:
+   loss>.12||noise>30||rtt>240?20:loss>.04||noise>16||rtt>145?30:
+   noise>8||rtt>85?40:60;
+ const period=1000/rate;
+ me.rate=rate;
+ // Keep the fractional time between frames, including on 90/120/144 Hz screens.
+ me.nextSend=Math.max(now+period*.35,(me.nextSend||now)+period);
+ netTick();
+}
 function netClose(){
   if(!net)return;
-  net.timers.forEach(clearInterval);
-  if(net.room)net.room.leave();
+  net.started=false;netDropRTC(net);net.timers.forEach(clearInterval);
+  if(net.room){
+    if(net.room.ws?.readyState===1)net.room.send({t:'bye'}).catch(()=>{});
+    net.room.leave();
+  }
   net=null;
   const pb=document.getElementById('pause');if(pb)pb.textContent='Pause';
 }
 function netLeaveMatch(){netClose();homeScreen()}
 function netNew(role){
-  return {role,room:new HoopRoom(ROOM_SERVER),mySet:role==='host'?1:2,started:false,inFlight:0,seq:0,inSeq:0,snapSeq:0,errX:0,errY:0,
+  return {role,directAllowed:typeof RTCPeerConnection!=='undefined',room:new HoopRoom(ROOM_SERVER),mySet:role==='host'?1:2,started:false,inFlight:0,seq:0,inSeq:0,snapSeq:0,errX:0,errY:0,
     oneshot:{},over:false,myReady:false,oppReady:false,timers:[],buf:[],hist:[],lastH:'',lastSend:0,jp:false};
 }
 async function netCreate(){
@@ -6811,8 +6946,83 @@ function netEnded(msg){
   netClose();st=null;hideBinds();
   showScreen(`<div class="card menu"><p class="eyebrow">Online</p><h2>Match over</h2><p class="netmsg">${msg}</p><button class="btn primary" data-act="home" type="button">Main menu</button></div>`);
 }
+// Keep the same match and retry the existing room token after a brief outage.
+// Only the original pair, with the same match ID, can resume gameplay.
+function netRecover(me){
+ if(net!==me||me.recovering)return;
+ if(!me.started||!me.session){netEnded('Connection lost. Try joining again.');return}
+ me.recovering=true;netDropRTC(me);me.deadline=performance.now()+15000;me.retryAt=0;me.tries=0;
+ me.inputs=[];me.heldStart=null;me.oneshot={};me.lastH='';fxOut=[];
+ if(st)for(const p of st.p)for(const k in p.inp)p.inp[k]=0;
+ down.clear();for(const pad of pads)pad.l=pad.r=pad.jump=0;
+}
+function netResume(me){
+ me.recovering=false;me.patchBase=null;me.base=null;me.buf=[];me.hist=[];me.lastH='';
+ me.lastHeard=performance.now();me.sent.clear();me.views.clear();me.inputs=[];
+ me.jp=false;me.motion=null;me.oneshot={};me.earlyMeter=null;me.errX=me.errY=me.dashUntil=0;
+ me.resumedUntil=performance.now()+1300;
+}
+function netLink(me,now){
+ const room=me.room;
+ if(!room.token)return true;
+ if(netDirect(me)){
+   const link=me.rtc;
+   if(now-link.last>950||me.role==='guest'&&now-link.lastState>950)netDropRTC(me,true);
+   else if(!link.keepAt||now>=link.keepAt){
+     link.keepAt=now+12000;
+     room.send({t:'standby',id:me.session}).catch(()=>{});
+   }
+ }
+ if(!me.recovering&&now-me.lastHeard>4000){
+    const old=room.ws;room.ws=null;old?.close();netRecover(me);
+ }
+ if(net!==me)return false;
+ if(me.recovering){
+   if(now>=me.deadline){netEnded('Could not restore the room. Start a new match.');return false}
+   if(now<me.retryAt||me.joining)return false;
+   me.retryAt=now+Math.min(2000,500+me.tries*300);
+   if(room.ws?.readyState===1){
+     room.send({t:'resume',id:me.session}).catch(()=>{});
+   }else if(!room.ws||room.ws.readyState>=2){
+     me.tries++;
+     if(me.role==='guest'&&me.tries%3===0){
+       me.joining=true;
+       room._post('/rooms/'+encodeURIComponent(room.code)+'/join',{}).then(r=>{
+         if(net===me&&me.recovering)room._joined({...r,code:room.code});
+       }).catch(()=>{}).finally(()=>{me.joining=false});
+     }else try{room._connect()}catch{}
+   }
+   return false;
+ }
+ if(now>=me.pingAt){
+   me.pingAt=now+1750;me.pingSent=now;
+   netTransport(me,{t:'ping',at:now}).catch(()=>{});
+ }
+ return true;
+}
+function drawLink(){
+ if(!net?.started||!st)return;
+ const me=net,ping=Math.round(me.ping??me.rtt);
+ const restoring=me.recovering,ok=me.resumedUntil>performance.now();
+ const label=restoring?'RECONNECTING  '+Math.max(0,Math.ceil((me.deadline-performance.now())/1000))+'s':ok?'RECONNECTED':(netDirect(me)?'P2P ':'')+(ping?ping+' ms':'… ms');
+ const color=restoring||ping>170?'#ff8974':ping>95?'#ffd166':'#7fe0c6';
+ const w=restoring?156:ok?126:netDirect(me)?102:76,x=restoring?(W-w)/2:W-w-12,y=restoring?H/2-8:st.replay?H-75:H-28;
+ ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);panel(x,y,w,17,7,'#081727e6','#ffffff26');
+ ctx.fillStyle=color;
+ for(let j=0;j<3;j++){ctx.globalAlpha=j<(restoring||ping>170?1:ping>95?2:3)?1:.28;ctx.fillRect(x+8+4*j,y+13-3*(j+1),3,3*(j+1))}
+ ctx.globalAlpha=1;ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.font='bold 11px Arial';ctx.fillText(label,x+w/2+8,y+9);ctx.restore()
+}
 function netEvent(ev){
   const me=net;if(!me)return;
+  if(me.started){
+    if(ev.type==='left'||ev.type==='error')netRecover(me);
+    else if(ev.type==='open'||ev.type==='joined'){
+      if(!me.recovering)netRecover(me);
+      me.retryAt=0;
+    }
+    return;
+  }
   if(ev.type==='open')netSendPick();
   else if(ev.type==='joined'&&me.role==='host'){flow.mode='online';flow.slot=0;netSendPick();pickScreen()}
   else if(ev.type==='left')netEnded('Your friend left the room.');
@@ -6825,14 +7035,26 @@ function netBegin(a,b,pk,sk){
   startMatch(a,b,netOnEnd,true);
   pickup=keep;shotClockOn=keepS;
   const pb=document.getElementById('pause');pb.textContent='Quit';pb.hidden=false;
-  Object.assign(me,{started:true,over:false,buf:[],hist:[],sent:new Map(),base:null,patchBase:null,keys:null,
-    errX:0,errY:0,jp:false,lastH:'',oneshot:{},ack:me.inSeq,jumpQueue:[],gotAt:0,prevPhase:null,
+  netRouteReset(me);
+  Object.assign(me,{unacked:new Map(),remoteJitter:0,remoteLoss:0,nextSend:0,rate:30,started:true,recovering:false,pingAt:0,ping:null,lastHeard:performance.now(),over:false,buf:[],hist:[],sent:new Map(),base:null,patchBase:null,keys:null,
+    errX:0,errY:0,jp:false,lastH:'',oneshot:{},ack:me.inSeq,inputs:[],views:new Map(),lastInput:null,
+    action:null,motion:null,heldStart:null,gotAt:0,prevPhase:null,
     delay:42,jitter:0,clock:null,renderTime:null,rtt:0,earlyMeter:null,dashUntil:0,lastAck:-1});
   fxOut=[];
-  if(!me.timers.length)me.timers.push(setInterval(netTick,me.role==='host'?NET_TICK:16));
+  if(!me.timers.length)me.timers.push(setInterval(()=>{
+    if(net!==me)return;
+    if(me.role==='guest'||me.recovering||performance.now()-(me.lastTick||0)>90)netTick();
+  },me.role==='host'?50:16));
+  if(me.directAllowed&&me.peerRTC)netSetupRTC(me);
 }
 function teamIndexOf(ci){return TEAM_LIST.findIndex(t=>t.id===CH[ci].team)}
-function netSendPick(){if(net)net.room.send({t:'pick',ch:flow.ch}).catch(()=>{})}
+function netRules(){return {pk:!!pickup,sk:!!(pickup||shotClockOn),fouls:!!foulsOn}}
+function netRulesText(){
+ const rules=net.role==='host'?netRules():net.rules;
+ if(!rules)return 'Waiting for host settings…';
+ return (rules.pk?'Pickup · First to '+PICKUP_TO:'Timed · '+MATCH+'s')+' · Shot clock '+(rules.sk?'on':'off')+' · Fouls '+(rules.fouls?'on':'off');
+}
+function netSendPick(){if(net)net.room.send({t:'pick',ch:flow.ch,rules:net.role==='host'?netRules():undefined}).catch(()=>{})}
 function netPickChanged(){
   const me=net;if(!me)return;
   if(me.myReady){me.myReady=false;me.room.send({t:'ready',v:false}).catch(()=>{})}
@@ -6840,7 +7062,7 @@ function netPickChanged(){
 }
 function netSetReady(v){
   const me=net;if(!me)return;
-  me.myReady=v;me.room.send({t:'ready',v,ver:2}).catch(()=>{});
+  me.myReady=v;me.room.send({t:'ready',v,ver:2,rtc:me.directAllowed}).catch(()=>{});
   netMaybeStart();
   if(!st)pickScreen();
 }
@@ -6848,12 +7070,16 @@ function netSetReady(v){
 function netMaybeStart(){
   const me=net;
   if(!me||me.role!=='host'||me.started||!me.myReady||!me.oppReady)return;
-  me.room.send({t:'start',ch:flow.ch,ch2:flow.ch2,pk:pickup,sk:shotClockOn}).catch(()=>{});
+  netDropRTC(me);
+  me.session=globalThis.crypto?.randomUUID?.()||String(Math.random())+String(performance.now());
+  me.room.send({t:'start',id:me.session,rtc:me.directAllowed&&me.peerRTC,ch:flow.ch,ch2:flow.ch2,pk:pickup,sk:shotClockOn}).catch(()=>{});
   netBegin(flow.ch,flow.ch2,pickup,shotClockOn);
 }
 function netRematch(){
-  const me=net;if(!me||me.role!=='host')return;
-  me.room.send({t:'start',ch:flow.ch,ch2:flow.ch2,pk:pickup,sk:shotClockOn}).catch(()=>{});
+  const me=net;if(!me||me.role!=='host'||me.recovering)return;
+  netDropRTC(me);
+  me.session=globalThis.crypto?.randomUUID?.()||String(Math.random())+String(performance.now());
+  me.room.send({t:'start',id:me.session,rtc:me.directAllowed&&me.peerRTC,ch:flow.ch,ch2:flow.ch2,pk:pickup,sk:shotClockOn}).catch(()=>{});
   netBegin(flow.ch,flow.ch2,pickup,shotClockOn);
 }
 /* host: the full match state. guest: held keys (numbered so late ones are ignored) plus one-shot actions, which are never dropped */
@@ -6861,6 +7087,17 @@ function netSerialize(compact=false){
   const P=st.p;
   return JSON.stringify(st,function(k,v){
     if(k==='cb'||k==='ai'||k==='inp')return undefined;
+    if(this===st&&k==='replay'&&v){
+      const frame=v.fr[v.i];
+      // Send just the visible replay sample. Reuse local character art.
+      const players=frame.p.map(q=>{
+        const {sp,dribbleSample,ch,...pose}=q;
+        if(!compact)pose.ch=ch;
+        return pose;
+      });
+      return {clock:v.clock,i:0,release:Math.sign(v.release-v.i),margin:v.margin,
+        title:v.title,close:v.close,fr:[{ts:frame.ts,time:frame.time,p:players,b:frame.b,reaction:frame.reaction}]};
+    }
     if(compact){
       if((this===P[0]||this===P[1])&&(k==='sp'||k==='ch'||k==='dribbleSample'))return undefined;
       if(typeof v==='number'&&!Number.isInteger(v))return Math.round(v*1000)/1000;
@@ -6887,12 +7124,39 @@ function netFields(s){
  return [game,p[0],p[1],ball];
 }
 function netPacket(me,now){
- const q=++me.seq,fx=fxOut;fxOut=[];
- const out={t:'s',q,fx,ack:me.ack,age:me.ack===me.inSeq?Math.round(now-me.gotAt):0,ms:Math.round(now)};
+ const q=++me.seq,all=fxOut;fxOut=[];
+ const fx=[],cosmetic=[];
+ for(const e of all){
+   if(['emit','spawnFlash','clapSection','cheer'].includes(e.n))cosmetic.push(e);
+   else fx.push(e);
+ }
+ // Gameplay, whistles and shot feedback go first. Decorative bursts
+ // are best effort and may be thinned before they fill a send queue.
+ const busy=(me.remoteLoss||0)>.05||(me.remoteJitter||0)>16||(me.ping||0)>160;
+ const limit=busy?3:12;
+ const extras=cosmetic.slice(0,limit);
+ if(netDirect(me))me.effects=extras;
+ else if((me.room.ws?.bufferedAmount||0)<4096)fx.push(...extras);
+ const [o,p]=st.p,b=st.ball,g=p.ftg,h=handPos(p);
+ me.views.set(q,{now,ft:g,stage:g?.stage,pos:g?.pos,had:o.has&&o.y>=FLOOR-4&&o.protect<=0&&!o.dunking,
+   touch:Math.hypot(h.x-b.x,h.y-b.y)<24,dx:o.x-p.x,dy:o.y-p.y,face:p.face});
+ if(me.views.size>20)me.views.delete(me.views.keys().next().value);
+ const out={t:'s',q,fx,ack:me.ack,age:Math.round(now-me.gotAt),ms:Math.round(now)};
  if(!me.compact){out.s=netSerialize();return out}
  const data=netFields(JSON.parse(netSerialize(true)));
- const prev=me.patchBase;
- if(!prev||q%30===0)out.full=data;
+ const direct=netDirect(me);
+ // Unordered motion never depends on the last packet. Send deltas from
+ // a full frame the guest has explicitly acknowledged, refreshing regularly.
+ let prev=me.patchBase;
+ if(direct){
+   out.fast=true;
+   if((!me.directBase||now-me.directBase.time>600)&&(!me.keyPending||now-me.keyPending.time>220)){
+     me.keyPending={q,data,time:now};out.key=true;prev=null;
+   }else{
+     prev=me.directBase?.data;out.ref=me.directBase?.q;
+   }
+ }
+ if(!prev||!direct&&q%30===0)out.full=data;
  else out.diff=data.map((part,i)=>{
     const changes={},removed=[],old=prev[i];
     for(const k of Object.keys(part)){
@@ -6908,8 +7172,20 @@ function netPacket(me,now){
 }
 function netUnpack(me,d){
  if(d.s)return JSON.parse(d.s);
+ if(d.fast){
+   if(!netDirect(me))return null;
+   if(d.key&&d.full){
+     me.keysRTC.set(d.q,d.full);
+     if(me.keysRTC.size>4)me.keysRTC.delete(me.keysRTC.keys().next().value);
+     netTransport(me,{t:'keyAck',q:d.q}).catch(()=>{});
+   }
+   if(d.diff){
+     const base=me.keysRTC.get(d.ref);if(!base)return null;
+     me.base=base.map(row=>({...row}));
+   }
+ }
  if(d.full)me.base=d.full;
- else if(d.diff&&me.base&&d.q===me.snapSeq+1){
+ else if(d.diff&&me.base&&(d.fast||d.q===me.snapSeq+1)){
    d.diff.forEach(([changes,removed],i)=>{
      const row=me.base[i];for(const k of removed)delete row[k];
      Object.assign(row,changes);
@@ -6918,23 +7194,47 @@ function netUnpack(me,d){
  const [game,a,b,ball]=me.base;
  return {...game,p:[a,b],ball};
 }
-// If a press and release arrive in the same batch, expose both edges to the host.
+// Consume distinct edges in order, even when several arrive together.
 function netHostInput(){
  const me=net;
- if(me?.role!=='host'||!me.started||!st||!me.jumpQueue.length)return;
- st.p[1].inp.jump=me.jumpQueue.shift();
+ if(me?.role!=='host'||!me.started||!st)return;
+ me.action=null;
+ if(st.replay||st.review){me.inputs=[];me.heldStart=null;return}
+ if(!me.inputs.length||st.hitstop>0)return;
+ const e=me.inputs.shift(),p=st.p[1],n=p.inp;
+ me.ack=e.q;me.gotAt=e.at;
+ const view=me.views.get(e.view),age=view?performance.now()-view.now:Infinity;
+ const action=me.action={view:age>=0&&age<=270?view:null,age};
+ if(e.jump&&!n.jump)me.heldStart={when:e.when,at:performance.now()};
+ if(!e.jump&&n.jump&&me.heldStart){
+   const start=me.heldStart,held=e.when-start.when;
+   if(Number.isFinite(held)&&held>0)action.adjust=clamp((held-(performance.now()-start.at))/1000,-.065,.065);
+   // Compare the meter the guest saw with our simulated jump, never
+   // accepting a client grade, outcome, or change to the buzzer clock.
+   if(Number.isFinite(e.release)&&p.meter&&!p.meter.euro&&!st.ft&&view&&age<=270){
+     const limit=clamp(age*.0005,.012,.065);
+     action.releaseVy=e.release;action.limit=limit;
+   }
+   me.heldStart=null;
+ }
+ n.l=e.l;n.r=e.r;n.jump=e.jump;
+ for(const a of e.actions)n[a]=1;
+}
+function netAction(p){
+ return net?.role==='host'&&st?.p[1]===p?net.action:null;
 }
 function netInputChanged(){
  if(net?.role==='guest'&&net.started)netTick();
 }
 function netTick(){
  const me=net;if(!me||!me.started||!st||me.inFlight>=4)return;
- const now=performance.now();
+ const now=performance.now();me.lastTick=now;
+ if(!netLink(me,now))return;
  let body;
  if(me.role==='host'){
    // Don't put another obsolete frame behind a congested socket.
-   if(me.room.ws?.bufferedAmount>16384){
-     if(fxOut.length>72)fxOut=fxOut.slice(-72);
+   if((netDirect(me)?me.rtc.motion.bufferedAmount:me.room.ws?.bufferedAmount)>16384){
+     fxOut=fxOut.filter(f=>f.n!=='emit').slice(-32);
      return;
    }
    body=netPacket(me,now);
@@ -6942,7 +7242,16 @@ function netTick(){
    const a=Object.keys(me.oneshot),h=netHeld(),hs=JSON.stringify(h);
    if(!a.length&&hs===me.lastH&&now-me.lastSend<100)return;
    me.lastH=hs;me.lastSend=now;me.oneshot={};me.held=h;
-   body={t:'i',q:++me.seq,h,a};
+   const release=me.wasShooting&&!h.jump;
+   me.wasShooting=!!h.jump;
+   const mine=st.p[1];
+   body={t:'i',q:++me.seq,h,a,view:me.snapSeq,when:now,
+     jitter:Math.round(me.jitter),loss:Math.round(me.loss*100),
+     release:release&&mine.meter&&!mine.meter.euro&&!st.ft?Math.round(mine.vy*100)/100:undefined};
+   if(netDirect(me)){
+     me.unacked.set(me.seq,body);
+     if(me.unacked.size>24)me.unacked.delete(me.unacked.keys().next().value);
+   }
    me.sent.set(me.seq,now);
    if(me.sent.size>64)me.sent.delete(me.sent.keys().next().value);
    if(a.includes('dash')&&st.phase==='play'&&!st.ft&&st.p[1].dashCd<=0&&st.p[1].y>=FLOOR){
@@ -6950,33 +7259,69 @@ function netTick(){
    }
  }
  me.inFlight++;
- me.room.send(body).catch(()=>{me.patchBase=null}).finally(()=>{me.inFlight--});
+ netTransport(me,body,body.t==='s').catch(()=>{me.patchBase=null}).finally(()=>{me.inFlight--});
+ if(body.fast&&me.effects?.length&&netDirect(me)&&me.rtc.motion.bufferedAmount<2048){
+    netTransport(me,{t:'effects',fx:me.effects},true).catch(()=>{});
+ }
+ me.effects=null;
 }
 function netMsg(d){
   const me=net;if(!me||!d)return;
-  if(d.t==='pick'){flow.ch2=d.ch;if(me.role==='guest'&&d.ch===flow.ch){flow.ch=CH.findIndex((_,k)=>k!==d.ch);netSendPick()}flow.pg.op.l=teamIndexOf(d.ch);if(!st)pickScreen();return}
-  if(d.t==='ready'){if(d.ver===2)me.compact=true;me.oppReady=!!d.v;if(!st)pickScreen();netMaybeStart();return}
+  if(d.t==='standby')return;
+  if(d.t==='signal'||d.t==='routeOff'){
+    if(d.id===me.session&&me.started&&!me.recovering){
+      if(d.t==='routeOff')netDropRTC(me);
+      else me.rtc?.signal(d);
+    }
+    return;
+  }
+  if(d.t==='keyAck'){
+    if(netDirect(me)&&me.keyPending?.q===d.q){me.directBase=me.keyPending;me.keyPending=null}
+    return;
+  }
+  if(d.t==='effects'){if(netDirect(me)&&me.role==='guest'&&Array.isArray(d.fx))netFxApply(d.fx);return}
+  if(d.t==='bye'){netEnded('Your friend left the room.');return}
+  if(d.t==='resume'||d.t==='restored'){
+    if(!me.session||me.session!==d.id)return;
+    if(d.t==='resume')me.room.send({t:'restored',id:me.session}).catch(()=>{});
+    if(me.recovering)netResume(me);
+    else if(d.t==='resume')me.patchBase=null;
+    return;
+  }
+  if(me.recovering)return;
+  me.lastHeard=performance.now();
+  if(d.t==='ping'){netTransport(me,{t:'pong',at:d.at}).catch(()=>{});return}
+  if(d.t==='pong'){if(d.at===me.pingSent)me.ping=clamp(performance.now()-d.at,1,9999);return}
+  if(d.t==='rules'&&me.role==='guest'&&!me.started){me.rules=d.rules;if(!st)pickScreen();return}
+  if(d.t==='pick'){if(me.started)return;
+    if(me.role==='host')me.room.send({t:'rules',rules:netRules()}).catch(()=>{});
+    if(me.role==='guest'&&d.rules)me.rules=d.rules;flow.ch2=d.ch;if(me.role==='guest'&&d.ch===flow.ch){flow.ch=CH.findIndex((_,k)=>k!==d.ch);netSendPick()}flow.pg.op.l=teamIndexOf(d.ch);if(!st)pickScreen();return}
+  if(d.t==='ready'){me.peerRTC=!!d.rtc;if(d.ver===2)me.compact=true;me.oppReady=!!d.v;if(!st)pickScreen();netMaybeStart();return}
   if(me.role==='guest'){
-    if(d.t==='start')netBegin(d.ch,d.ch2,!!d.pk,!!d.sk);
+    if(d.t==='start'){netDropRTC(me);me.peerRTC=!!d.rtc;me.session=d.id;netBegin(d.ch,d.ch2,!!d.pk,!!d.sk)}
     else if(d.t==='s'&&st&&me.started){
-      if(d.q<=me.snapSeq)return;
+      if(d.q<=me.snapSeq||netDirect(me)&&!d.fast&&me.compact)return;
       const s=netUnpack(me,d);if(!s)return;
       const dn=performance.now();
       if(NETDBG.last)NETDBG.gap=Math.max(NETDBG.gap,dn-NETDBG.last);
       NETDBG.last=dn;NETDBG.n++;NETDBG.bytes+=d.s?.length||me.room.lastBytes||0;
+      const gap=me.snapSeq?Math.max(0,d.q-me.snapSeq-1):0;
+      me.loss=.94*me.loss+.06*Math.min(1,gap);
       me.snapSeq=d.q;netApply(s,d,dn);
       if(d.fx?.length)netFxApply(d.fx);
     }
   }else if(me.role==='host'){
     if(d.t==='i'&&st&&me.started){
-      const n=st.p[1].inp;
-      if(d.q<=me.inSeq)return;
-      me.gotAt=performance.now();
-      me.inSeq=d.q;n.l=d.h.l?1:0;n.r=d.h.r?1:0;
-      const jump=d.h.jump?1:0;
-      if((me.jumpQueue.at(-1)??n.jump)!==jump)me.jumpQueue.push(jump);
-      if(me.jumpQueue.length>4)me.jumpQueue.splice(0,2);
-      for(const a of d.a||[])if(a==='steal'||a==='sup'||a==='dash'||a==='fake')n[a]=1;
+      if(d.q<=me.inSeq||!d.h)return;
+      me.inSeq=d.q;
+      me.remoteJitter=clamp(Number(d.jitter)||0,0,100);
+      me.remoteLoss=clamp((Number(d.loss)||0)/100,0,1);
+      const actions=(Array.isArray(d.a)?d.a:[]).filter(a=>['steal','sup','dash','fake'].includes(a));
+      const e={q:d.q,at:performance.now(),view:d.view,when:d.when,release:d.release,l:+!!d.h.l,r:+!!d.h.r,jump:+!!d.h.jump,actions};
+      const prev=me.inputs.at(-1);
+      if(prev&&!actions.length&&!prev.actions.length&&prev.l===e.l&&prev.r===e.r&&prev.jump===e.jump)me.inputs.pop();
+      me.inputs.push(e);
+      if(me.inputs.length>8)me.inputs.shift();
     }
   }
 }
@@ -6996,7 +7341,7 @@ if(/[?&]debugnet/.test(location.search)){
 // Only predict ordinary movement. Scripted moves, contact and possessions
 // are always resolved on the host.
 function netScripted(p){
- return st.phase!=='play'||st.ft||st.ftWait>0||p.stun>0||p.fall||p.dunking||p.hang>0||
+ return st.replay||st.review||st.phase!=='play'||st.ft||st.ftWait>0||p.stun>0||p.fall||p.dunking||p.hang>0||
    p.push||p.stepJump>0||p.stepShot||p.meter?.euro||p.pend||p.anim?.finish||p.fakeLock||st.hitstop>0;
 }
 function netApply(s,d,now){
@@ -7014,7 +7359,9 @@ function netApply(s,d,now){
  if(!reset){
    const deviation=Math.abs((now-prev.arrival)-(stamp-prev.t));
    me.jitter+=.14*(Math.min(90,deviation)-me.jitter);
-   const target=clamp(39+1.8*me.jitter,39,85);
+   const interval=clamp(stamp-prev.t,10,70);
+   me.period=.88*(me.period||interval)+.12*interval;
+   const target=clamp(me.period+5+1.5*me.jitter+65*me.loss+Math.max(0,me.rtt-130)*.035,21,95);
    me.delay+=(target-me.delay)*(target>me.delay?.35:.06);
    me.clock=Math.min(now-stamp,me.clock+.12);
  }else{
@@ -7024,6 +7371,7 @@ function netApply(s,d,now){
    const sample=clamp(now-me.sent.get(ack)-d.age,0,600);
    me.rtt=me.rtt ? .8*me.rtt+.2*sample : sample;
  }
+ for(const q of me.unacked.keys())if(q<=ack)me.unacked.delete(q);
  me.lastAck=ack;
  if(ack>=me.dashSeq)me.dashUntil=0;
  const local={x:p.x,y:p.y,vx:p.vx,vy:p.vy};
@@ -7034,6 +7382,10 @@ function netApply(s,d,now){
    if(me.keys)for(const key of me.keys[i])if(!Object.hasOwn(row,key))delete q[key];
  }
  me.keys=s.p.map(row=>Object.keys(row).filter(k=>!['inp','ch','sp','ai'].includes(k)));
+ if(st.replay){
+   const f=st.replay.fr[0];
+   f.p.forEach((q,i)=>{q.ch=P[i].ch;q.inp=P[i].inp});
+ }
  me.prevPhase=s.phase;
  // A held key can span many snapshots. Match time within that input,
  // instead of comparing every snapshot with the newest sample of the key.
@@ -7059,16 +7411,49 @@ function netApply(s,d,now){
    me.errX=me.errY=0;me.hist=[];
  }
  me.buf.push({t:stamp,arrival:now,x0:s.p[0].x,y0:s.p[0].y,x1:hp.x,y1:hp.y,
-   bx:s.ball.x,by:s.ball.y,owner:s.ball.owner,state:s.ball.state,scripted:!!netScripted(p)});
+   bx:s.ball.x,by:s.ball.y,vx:s.ball.vx,vy:s.ball.vy,owner:s.ball.owner,state:s.ball.state,scripted:!!netScripted(p)});
  if(me.buf.length>12)me.buf.shift();
  if(st.phase==='over'&&!me.over){me.over=true;netOnEnd(netResult())}
  else if(st.phase!=='over')me.over=false;
+}
+// Predict the local dribble pose from the same move reader. Never run
+// steals, ankle-breaker checks, scoring or takeover effects on the guest.
+function netDribble(p,dir,me,dt,now){
+ if(!handling(p)){me.motion=null;p.dribbleSample=null;return}
+ const before=me.motion,wait=before&&before.seq>me.lastAck;
+ const model={...p,_predictOnly:true};
+ if(before){
+   model.lastInput=before.dir;
+   if(wait){
+     for(const k of ['handle','moveLock','moveAge','lastMove','reverseAge','repeats','handleBuffer','dash','dashDir','dashT','load'])model[k]=before[k];
+   }else if(model.handle&&before.handle?.k===model.handle.k&&model.handle.repeat===before.handle.repeat){
+     model.handle={...model.handle,t:Math.max(model.handle.t,before.handle.t)};
+   }
+ }
+ const fresh=me.seq!==before?.seq;
+ const old=model.handle;
+ if(fresh&&me.dashSeq===me.seq&&now<me.dashUntil){
+    const gap=(st.p[0].x-p.x)*p.ad;
+    model.dashDir=me.dashDir;model.dash=.26;model.dashT=0;model.moveLock=0;
+    startHandle(model,st.p[0],me.dashDir!==p.ad?'step':gap>0&&gap<75?'spin':'drive',me.dashDir);
+ }else if(fresh&&dir!==model.lastInput)readHandle(model,st.p[0],dir);
+ if(model.handle){
+   const h=model.handle;
+   model.handle={...h,t:Math.min(h.d,h.t+dt)};
+   if(h===old&&h.t>=h.d&&wait)model.handle=null;
+ }
+ model.moveLock=Math.max(0,model.moveLock-dt);model.moveAge+=dt;model.reverseAge+=dt;
+ model.dash=Math.max(0,model.dash-dt);model.dashT+=dt;
+ p.handle=model.handle;
+ me.motion={seq:me.seq,dir};
+ for(const k of ['handle','moveLock','moveAge','lastMove','reverseAge','repeats','handleBuffer','dash','dashDir','dashT','load'])me.motion[k]=model[k];
 }
 function netPredict(dt){
  const p=st.p[1],me=net,inp=me.held,now=performance.now();
  const pressed=!!inp.jump&&!me.jp;me.jp=!!inp.jump;
  if(p.meter||!inp.jump||!p.has||netScripted(p)||now>(me.earlyMeter?.until||0))me.earlyMeter=null;
- if(netScripted(p))return;
+ if(netScripted(p)){me.motion=null;return}
+ netDribble(p,inp.r-inp.l,me,dt,now);
  const gain=1-Math.exp(-dt*17);
  const dx=me.errX*gain,dy=me.errY*gain;
  p.x+=dx;p.y=Math.min(FLOOR,p.y+dy);
@@ -7089,6 +7474,14 @@ function netPredict(dt){
  p.x=clamp(p.x+p.vx*dt,68,732);
  p.vy+=PG*dt;p.y+=p.vy*dt;
  if(p.y>=FLOOR){p.y=FLOOR;p.vy=0}
+ // Share the host's mass, spacing and closing-speed rules without
+ // mutating the opponent, firing a second bump or predicting a foul.
+ const o=st.p[0],latest=me.buf.at(-1);
+ if(latest&&p.y>=FLOOR&&latest.y0>=FLOOR&&!o.dunking&&!o.fall&&!o.stepJump&&!o.lane&&!p.lane&&p.handle?.k!=='spin'){
+   const lead=clamp((now-latest.arrival+me.rtt*.5)/1000,0,.055);
+   const shadow={...o,x:clamp(latest.x0+o.vx*lead,68,732)};
+   if(Math.abs(shadow.x-p.x)<36)resolveGround(shadow,p,true);
+ }
  me.hist.push({t:now,q:me.seq,x:p.x,y:p.y});
  while(me.hist.length>1&&now-me.hist[0].t>650)me.hist.shift();
 }
@@ -7108,7 +7501,8 @@ function netInterp(dt){
  }
  if(ball.owner===p&&ball.state==='held'&&st.phase==='play'&&!st.ft&&!p.dunking){
    if(handling(p)){
-     const f=handleFrame(p);ball.x=f.x;ball.y=f.y;
+     if(!p.handle)p.bouncePhase=((p.bouncePhase||0)+dt*(1.32+form(p).tempo*.083+.58*clamp(Math.abs(p.vx)/p.ch.spd,0,1)))%1;
+     const f=handleFrame(p);recordDribble(p,f,dt);ball.x=f.x;ball.y=f.y;
    }else if(p.meter||p.pend||p.anim||me.earlyMeter){
      const hp=handPos(p);ball.x=hp.x;ball.y=hp.y-4;
    }else{
@@ -7116,16 +7510,36 @@ function netInterp(dt){
    }
  }else if(a.owner===c.owner&&a.state===c.state&&c.state===ball.state&&c.owner===b.at(-1).owner){
    ball.x=mix(a.bx,c.bx);ball.y=mix(a.by,c.by);
+   if(ball.state==='air'||ball.state==='loose'){
+     const span=(c.t-a.t)/1000;
+     // Cubic endpoint velocities preserve the apex. Do not curve through
+     // an impact, the ground, or a change of possession.
+     if(span>0&&span<.095&&Math.abs(c.vy-a.vy-G*span)<95&&Math.abs(c.vx-a.vx)<95){
+       const arc=(x,y,v,w)=>{
+         const delta=y-x;
+         return mix(x,y)+k*(1-k)*((1-k)*(span*v-delta)-k*(span*w-delta));
+       };
+       ball.x=arc(a.bx,c.bx,a.vx,c.vx);
+       ball.y=Math.min(FLOOR-R,arc(a.by,c.by,a.vy,c.vy));
+     }else if(a===c&&rt>c.t&&!st.hitstop&&st.phase==='play'){
+       const dt=Math.min(.024,(rt-c.t)/1000);
+       const nx=c.bx+c.vx*dt,ny=c.by+c.vy*dt+.5*G*dt*dt;
+       if(nx>56&&nx<744&&ny<FLOOR-R&&!hoops.some(h=>Math.abs(nx-h.x)<57&&ny<RIMY+54)){
+          ball.x=nx;ball.y=ny;
+       }
+     }
+   }
  }
 }
 function netResult(){
   const mine=net.role==='host'?0:1,a=st.p[mine],c=st.p[1-mine];
-  return {win:a.score>c.score,you:a.score,cpu:c.score,stats:[a.stat,c.stat],names:[]};
+  return {win:a.score>c.score,you:a.score,cpu:c.score,stats:[a.stat,c.stat],names:[a,c].map((p,i)=>({t:(i?"Friend":"You")+" · "+p.ch.name,col:p.ch.col}))};
 }
 function netOnEnd(res){
   const score=`${res.you} – ${res.cpu}`;
   const again=net&&net.role==='host'?'<button class="btn primary" data-act="netrematch" type="button">Rematch</button>':'';
-  setTimeout(()=>{if(!net)return;endScreen('Online',res.win?'You win':'You lose',score,again+'<button class="btn" data-act="leaveroom" type="button">Leave room</button>',res)},1100);
+  const session=net,match=st;
+  setTimeout(()=>{if(net!==session||st!==match||st.phase!=='over')return;endScreen('Online',res.win?'You win':'You lose',score,again+'<button class="btn" data-act="leaveroom" type="button">Leave room</button>',res)},1100);
 }
 refreshOnline();
 homeScreen();
