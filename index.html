@@ -2607,7 +2607,13 @@ function shotWin(p,o,lay=layupNow(p),dunk=dunkNow(p)){
     perimeter?.74*(rangeBoost?boostRange:normalRange)(rangeDist):1-.26*clamp((dist-145)/195,0,1);
   // Only tighten deep threes. Ease in past the arc and out before heaves.
   const deepScale=perimeter?deepTrim(rangeDist):1;
-  const cp=contestOf(p,o),mom=lay||active(p,'E')?1:momentumOf(p);
+  const action=netAction(p),sample=action?.view;
+  let cp=contestOf(p,o);
+  if(action?.releasing&&sample?.meter===p.meter&&sample.opponent===o&&Number.isFinite(sample.contest)&&!lay&&!dunk){
+    // Limit the correction to eight percentage points. A late closeout still matters.
+    cp+=clamp((sample.contest-cp)*clamp((action.age-15)/180,0,.6),-.08,.08)
+  }
+  const mom=lay||active(p,'E')?1:momentumOf(p);
   const ice=p.tkOn?1:1-FROST_MAX*(p.frost||0)/FROST_LV;
   return {w:base*boost*falloff*deepScale,mom,ice,cm:1-cp,cp,dist,rangeDist,skill};
 }
@@ -2947,7 +2953,7 @@ function stepPlayer(p,o,inp,dt,act){
     // Catch up a delayed defensive jump without changing hand size or basket protection.
     const press=netAction(p);
     if(!p.has&&press?.view&&!st.ft&&(o.meter||st.ball.shot)){
-      const lead=clamp((press.age-16)*.0005,0,.075);
+      const lead=clamp((press.age-16)*.0005,0,press.view.defending&&press.view.opponent===o?.085:.045);
       p.y+=p.vy*lead+.5*PG*lead*lead;p.vy+=PG*lead;
     }
     if(p.has&&!p.dunking){
@@ -3595,7 +3601,7 @@ function trySteal(p,o){
   if(p.has){shoveMove(p,o);return}
   /* the hand is checked where it is at the click, before the swipe starts */
   const hp=handPos(p),b=st.ball;
-  const seen=netAction(p)?.view;
+  const swipe=netAction(p),past=swipe?.view,seen=past?.opponent===o&&swipe.age<=185&&Math.abs(o.x-p.x)<96?past:null;
   const handOn=o.has&&(Math.hypot(hp.x-b.x,hp.y-b.y)<24||!!(seen?.had&&seen.touch));
   p.stealCd=active(p,'I')?.48:.9;p.anim={n:'swipe',t:0,d:.22};
   /* a steal works if the hand reaches the ball, or if the body is close and facing the ball handler */
@@ -9290,7 +9296,7 @@ scr.addEventListener('click',e=>{
   else if(act==='createroom')pairs?fourCreate():netCreate();
   else if(act==='joinOrange'||act==='joinBlue')fourJoin(document.getElementById('roomcode').value,act==='joinOrange'?1:2);
   else if(act==='fourRematch'&&net?.four&&st?.phase==='over'){
-    if(net.seat){fourSend(net,{t:'fourAgain',id:net.session});t.disabled=true;t.textContent='Waiting for host'}
+    if(net.role==='guest'){fourSend(net,{t:'fourAgain',id:net.session});t.disabled=true;t.textContent='Waiting for host'}
     else fourStart(net)
   }
   else if(act==='joinpage')joinScreen();
@@ -9341,9 +9347,9 @@ function syncPads(){
   padEls[0].hidden=!live;padEls[0].classList.toggle('two',two);
   padEls[1].hidden=!two;padEls[1].classList.toggle('two',two);
 }
-function playerFor(set){if(set===1)return 0;if(set===2)return st.two?1:0;return st.two?-1:0}
+function playerFor(set){if(net?.four&&net.role==='host')return net.seat;if(set===1)return 0;if(set===2)return st.two?1:0;return st.two?-1:0}
 function poll(){
-  const humans=net?[0]:(st.two?[0,1]:[0]);
+  const humans=net?[net.seat??0]:(st.two?[0,1]:[0]);
   for(const i of humans){const n=controlled(i).inp;n.l=0;n.r=0;n.jump=0;n.post=0}
   for(const [code,set,act] of KEYS){
     if(act!=='l'&&act!=='r'&&act!=='jump'&&act!=='post')continue;
@@ -9351,7 +9357,7 @@ function poll(){
     if(!down.has(code))continue;
     const pl=playerFor(set);if(pl>=0)controlled(pl).inp[act]=1;
   }
-  for(const i of humans){const pd=pads[i],n=controlled(i).inp;if(pd.l)n.l=1;if(pd.r)n.r=1;if(pd.jump||pd.tap)n.jump=1;pd.tap=0;if(pd.post)n.post=1}
+  for(const i of humans){const pd=pads[net?0:i],n=controlled(i).inp;if(pd.l)n.l=1;if(pd.r)n.r=1;if(pd.jump||pd.tap)n.jump=1;pd.tap=0;if(pd.post)n.post=1}
 }
 function setKeysHint(){
   const el=document.getElementById('keys');if(!el)return;
@@ -9773,12 +9779,12 @@ document.querySelectorAll('.pad').forEach(padEl=>{
         pd[k]=1;
         if((k==='l'||k==='r')&&st){
           const key='pad'+idx+k,now=performance.now();
-          const input=net&&net.role==='guest'?net.oneshot:controlled(idx)?.inp;
+          const input=net&&net.role==='guest'?net.oneshot:controlled(net?.four?net.seat:idx)?.inp;
           if(input&&taps[key]&&now-taps[key]<260){input.dash=1;taps[key]=0}else taps[key]=now;
         }
       }
       else if(st){
-        const inp=net&&net.role==='guest'?net.oneshot:controlled(idx)?.inp;
+        const inp=net&&net.role==='guest'?net.oneshot:controlled(net?.four?net.seat:idx)?.inp;
         if(inp)inp[k]=1;
       }
       netInputChanged();
@@ -9878,6 +9884,7 @@ function frame(ts){
   if(mobile){lowFrames=clamp(lowFrames+(ts-last>22?2:-1),0,90);if(lowFrames>55)lightCrowd=true;else if(lowFrames<10)lightCrowd=false}
 
   const dt=Math.min(.033,(ts-last)/1000||0);last=ts;
+  if(net?.four&&net.recovering){fourRetry(net);if(!net){requestAnimationFrame(frame);return}}
   if(net?.recovering){draw();drawLink();requestAnimationFrame(frame);return}
   if(net?.four&&st&&net.started)fourFrame(dt);
   else if(net&&net.role==='guest'){if(st){net.held=netHeld();crowdUpdate(dt);netPredict(dt);netInterp(dt)} }else{
@@ -9942,6 +9949,7 @@ class HoopRoom {
       if (this.ws !== ws) return;
       this.lastBytes=e.data.length;
       let msg; try { msg = JSON.parse(e.data); } catch { return; }
+      if(net?.four&&net.room===this&&net.started&&['back','restart','hold'].includes(msg.type))return fourRecovery(net,msg);
       if(msg.type==='approved')return this.approved?.(msg.id);
       if(msg.type==='capacity'&&net?.room===this){st=null;return netFail(capacityNotice)}
       if (msg.type === 'msg') this.onMessage(msg.data,msg.from);
@@ -10033,11 +10041,12 @@ function fourBind(m,p){
  p.room.onMessage=d=>{if(net===m&&d)fourMessage(m,p,d)};
  p.room.onEvent=e=>{
    if(net!==m)return;
-   if(e.type==='open'&&p.role==='guest'){
+   if(e.type==='open'&&p.role==='guest'&&!m.started){
      fourSend(p,{t:'fourHello'});
-     for(const ms of [800,2500,5000])setTimeout(()=>{if(net===m&&!m.confirmed)fourSend(p,{t:'fourHello'})},ms)
+     for(const ms of [800,2500,5000])setTimeout(()=>{if(net===m&&!m.started&&!m.confirmed)fourSend(p,{t:'fourHello'})},ms)
    }
    if(e.type==='error'||e.type==='left'){
+     if(m.started&&e.type==='error'&&st?.phase!=='over')return fourHold(m);
      if(m.started||p===m||e.type==='error')return netEnded('A player disconnected. Create a new room to play again.');
      m.present[p.seat]=m.ready[p.seat]=false;fourSync(m)
    }
@@ -10055,7 +10064,7 @@ async function fourCreate(){
  };
  m.room.onEvent=e=>{
    if(net!==m)return;
-   if(e.type==='error')return netEnded('Lost connection to the room.');
+   if(e.type==='error')return m.started&&st?.phase!=='over'?fourHold(m):netEnded('Lost connection to the room.');
    if(e.type==='left')m.links[e.slot-1]?.room.onEvent(e)
  };
  try{
@@ -10076,7 +10085,7 @@ async function fourJoin(raw,team){
    if(net!==m){m.room.leave();return}
    m.seat=m.room.slot;
    if(!(team===1?[1]:[2,3]).includes(m.seat))return netFail('Invalid team assignment.');
-   setTimeout(()=>{if(net===m&&!m.confirmed)netFail('No response. Check the code and game version.')},10000)
+   setTimeout(()=>{if(net===m&&!m.started&&!m.confirmed)netFail('No response. Check the code and game version.')},10000)
  }catch(e){
    if(net!==m)return;
    netClose();joinScreen(e.message?.includes('Team full')?'Team full. Try the other team.':'Room unavailable. Check the code and game mode.');
@@ -10129,7 +10138,7 @@ function fourSelect(m,t){
  }
  if(!Number.isInteger(i)||!CH[i])return;
  const d={t:'fourPick',i,ready:key.act==='fourReady'&&!m.ready[j],rtc:m.directAllowed};
- if(j)fourSend(m,d);else fourPick(m,m,d)
+ if(m.role==='guest')fourSend(m,d);else fourPick(m,m,d)
 }
 function fourPick(m,p,d){
  const j=p.seat;
@@ -10183,9 +10192,15 @@ function fourMessage(m,p,d){
    if(!m.started&&m.role==='host'){m.present[p.seat]=m.ready[p.seat]=false;fourSync(m);return}
    return netEnded('A player left the room.')
  }
- if(!m.started||d.id!==m.session)return;
+ if(!m.started||d.id!==m.session||m.recovering)return;
+ if(d.t==='relink'&&m.role==='host'){
+   p.peerRTC=!!d.rtc;
+   if(m.directAllowed&&p.peerRTC){fourSend(p,{t:'relinkOK',id:m.session});netSetupRTC(p)}
+   return
+ }
+ if(d.t==='relinkOK'&&m.role==='guest'&&m.directAllowed){m.peerRTC=true;netSetupRTC(m);return}
  if(d.t==='fourAgain'&&p.role==='host'){p.again=true;const el=scr.querySelector('[data-act="fourRematch"]');if(el)el.textContent='Rematch · '+m.links.filter(l=>l.again).length+'/3';return}
- if(['signal','routeOff','s','i','effects','keyAck','ping','pong','standby'].includes(d.t))netMsg(d,p)
+ if(['signal','routeOff','s','i','effects','keyAck','refreshBase','ping','pong','standby'].includes(d.t))netMsg(d,p)
 }
 function fourValid(ids){return Array.isArray(ids)&&ids.length===4&&ids.every(i=>Number.isInteger(i)&&i>=0&&i<CH.length)}
 function fourBegin(m,id){
@@ -10197,8 +10212,11 @@ function fourBegin(m,id){
    p.ch={...p.ch,col:i<2?'#ffb347':'#72e7ff'};if(i%2)p.x=courtW/2+(i>1?182:-182)});
  setupTip();hideBinds();down.clear();clearTouches();setKeysHint();
  document.getElementById('pause').textContent='Quit';
+ fourReset(m,id);
+}
+function fourReset(m,id){
  m.started=true;m.session=id;m.over=false;fxOut=[];
- for(const p of m.seat?[m]:m.links){
+ for(const p of m.role==='guest'?[m]:m.links){
     netDropRTC(p);netRouteReset(p);
     Object.assign(p,{session:id,started:true,again:false,over:false,compact:true,unacked:new Map(),remoteJitter:0,remoteLoss:0,rate:30,
      pingAt:0,lastHeard:performance.now(),hist:[],sent:new Map(),base:null,keys:null,errX:0,errY:0,jp:false,oneshot:{},ack:p.inSeq,inputs:[],views:new Map(),action:null,motion:null,heldStart:null,gotAt:0,prevPhase:null,delay:42,renderTime:null,rtt:0,earlyMeter:null,dashUntil:0,lastAck:-1});
@@ -10206,22 +10224,81 @@ function fourBegin(m,id){
     if(p.directAllowed&&p.peerRTC)netSetupRTC(p)
  }
 }
+function fourHold(m){
+ if(m.recovering)return;
+ m.recovering=true;m.deadline=performance.now()+20000;m.retryAt=0;
+ for(const p of [m,...m.links]){p.started=false;netDropRTC(p);p.started=true;p.inputs=[];p.oneshot={}}
+ down.clear();clearTouches();fxOut=[];
+ for(const p of st.duo.team)for(const k in p.inp)p.inp[k]=0;
+}
+function fourRetry(m){
+ const now=performance.now();
+ if(now>m.deadline)return netEnded('A player could not reconnect in time.');
+ if(now<m.retryAt)return;
+ if(!m.room.ws||m.room.ws.readyState>=2){
+   m.retryAt=now+1200;try{m.room._connect()}catch{}
+ }
+}
+function fourRecovery(m,d){
+ if(d.type==='hold')return fourHold(m);
+ if(d.type==='back'&&d.hostLost){
+   fourHold(m);
+   if(m.seat===d.leader){
+     // Only migrate from a clean simulation tick. Keep the original host during scripted sequences.
+     const frame=st.phase==='play'&&!st.replay&&!st.review&&!st.ft&&!st.duo.flight&&!st.hitstop?netSerialize(true):null;
+     m.room.ws.send(JSON.stringify({type:'handoff',id:m.session,frame:frame&&frame.length<90000?frame:null}))
+   }
+   return
+ }
+ if(d.type==='restart'&&d.id!==m.session)return;
+ fourHold(m);
+ if(d.frame){
+   const snapshot=JSON.parse(d.frame);
+   if(snapshot.p?.length!==4)return netEnded('Could not restore the match.');
+   m.buf=[];m.sent=new Map();m.unacked=new Map();m.prevPhase=null;
+   netApply(snapshot,{ack:0},performance.now());
+   st.cb=fourEnd;
+   m.confirmed=true;m.links=[];m.role=m.seat===d.leader?'host':'guest';m.mySet=1;
+   if(m.role==='host'){
+     for(let seat=0;seat<4;seat++)if(seat!==m.seat){
+       const p=Object.assign(netNew('host'),{four:true,seat,peerRTC:false});
+       p.room={get ws(){return m.room.ws},send:data=>m.room.send(data,seat)};
+       m.links.push(p);fourBind(m,p)
+     }
+     m.room.onMessage=(data,from)=>m.links.find(p=>p.seat===from)?.room.onMessage(data);
+     m.room.onEvent=e=>{
+       if(net!==m)return;
+       if(e.type==='error')fourHold(m);
+       if(e.type==='left')netEnded('A player left the room.')
+     };
+   }else fourBind(m,m)
+ }
+ for(const p of [m,...m.links]){
+   p.deferred=[];p.seq=p.inSeq=p.snapSeq=p.lastAck=0;p.lastH='';p.peerRTC=false;
+   p.errX=p.errY=p.dashUntil=0;p.jp=false;p.earlyMeter=null;p.prevPhase=null;
+ }
+ m.recovering=false;m.resumedUntil=performance.now()+1500;
+ fourReset(m,m.session);
+ // Re-negotiate only links where both players opt in.
+ if(m.role==='guest')fourSend(m,{t:'relink',id:m.session,rtc:m.directAllowed})
+}
+
 function fourEnd(){
  finishReservation(net);
  const m=net,game=st;
  setTimeout(()=>{
    if(net!==m||st!==game||st.phase!=='over')return;
    const i=m.seat>>1,a=st.p[i],b=st.p[1-i],res={players:st.duo.team,stats:st.p.map(p=>p.stat),names:st.p.map(p=>({t:'Team '+(p.idx+1),col:p.ch.col})),you:a.score,cpu:b.score,win:a.score>b.score};
-   endScreen('Online 2v2','Team '+(st.winner+1)+' wins',st.p[0].score+' – '+st.p[1].score,'<button class="btn primary" data-act="fourRematch">'+(i||m.seat?'Request rematch':'Rematch')+'</button><button class="btn" data-act="leaveroom">Leave room</button>',res)
+   endScreen('Online 2v2','Team '+(st.winner+1)+' wins',st.p[0].score+' – '+st.p[1].score,'<button class="btn primary" data-act="fourRematch">'+(m.role==='guest'?'Request rematch':'Rematch')+'</button><button class="btn" data-act="leaveroom">Leave room</button>',res)
  },1100)
 }
 function fourPass(){
- if(!net.seat)return duoAction(0);
+ if(net.role==='host')return duoAction(net.seat);
  net.oneshot.pass=1;netInputChanged()
 }
 function fourFrame(dt){
  const m=net,now=performance.now();
- if(m.seat){
+ if(m.role==='guest'){
    m.held=netHeld();netTick();if(net!==m)return;
    if(mobile&&padEls){
      const btn=padEls[0].querySelector('[data-k="post"]');
@@ -10233,16 +10310,21 @@ function fourFrame(dt){
    for(const p of m.links)netHostInput(p);
    update(dt);
    const events=fxOut;fxOut=[];
-   if(now>=m.nextSend||!m.nextSend){
-     m.nextSend=now+(st.phase==='over'?200:32);
-     const shared=netFields(JSON.parse(netSerialize(true)));
-     for(const p of m.links){
-       fxOut=events.slice();p.sharedFrame=shared;
-       try{netTick(p)}finally{p.sharedFrame=null}
-       if(net!==m){fxOut=[];return}
+   let shared;
+   for(const p of m.links){
+     const latency=p.ping??p.rtt,loss=p.remoteLoss||0,jitter=p.remoteJitter||0;
+     const rate=st.phase==='over'?5:loss>.12||jitter>30||latency>240?20:
+       !netDirect(p)||st.replay||loss>.04||jitter>16||latency>145?30:jitter>8||latency>85?40:60;
+     p.rate=rate;
+     if(now+1<(p.nextSend||0)){
+       p.deferred=(p.deferred||[]).concat(events).slice(-48);continue
      }
-     fxOut=[]
-   }else fxOut=events;
+     p.nextSend=Math.max(now+350/rate,(p.nextSend||now)+1000/rate);
+     shared??=netFields(JSON.parse(netSerialize(true)));
+     fxOut=(p.deferred||[]).concat(events);p.deferred=[];p.sharedFrame=shared;
+     try{netTick(p)}finally{p.sharedFrame=null;fxOut=[]}
+     if(net!==m||m.recovering)return
+   }
    m.ping=Math.max(...m.links.map(p=>p.ping||0));
    for(const p of m.links)p.action=null
  }
@@ -10368,6 +10450,7 @@ function netSetupRTC(me){
        return;
      }
      if(!r.live)return;
+     if(d.t==='s')me.directBytes=e.data.length;
      r.last=performance.now();
      if(d.t==='s')r.lastState=r.last;
      if(d.t==='ping'||d.t==='pong'||(me.role==='guest'?['s','effects'].includes(d.t):['i','keyAck'].includes(d.t)))netMsg(d,me);
@@ -10523,7 +10606,7 @@ function netLink(me,now){
 }
 function drawLink(){
  if(!net?.started||!st)return;
- const me=net,ping=Math.round(me.ping??me.rtt),direct=me.four&&!me.seat?me.links.every(netDirect):netDirect(me);
+ const me=net,ping=Math.round(me.ping??me.rtt),direct=me.four&&me.role==='host'?me.links.every(netDirect):netDirect(me);
  const restoring=me.recovering,ok=me.resumedUntil>performance.now();
  const label=restoring?'RECONNECTING  '+Math.max(0,Math.ceil((me.deadline-performance.now())/1000))+'s':ok?'RECONNECTED':(direct?'P2P ':'')+(ping?ping+' ms':'… ms');
  const color=restoring||ping>170?'#ff8974':ping>95?'#ffd166':'#7fe0c6';
@@ -10667,9 +10750,9 @@ function netPacket(me,now){
  else if((me.room.ws?.bufferedAmount||0)<4096)fx.push(...extras);
  const p=controlled(me.seat??1),o=st.p[1-p.idx],b=st.ball,g=p.ftg,h=handPos(p);
  const lob=st.duo?.flight;
- me.views.set(q,{now,lob:lob?.lob&&lob.q===p?lob:null,marker:lob?.marker,ft:g,stage:g?.stage,pos:g?.pos,had:o.has&&o.y>=FLOOR-4&&o.protect<=0&&!o.dunking,
+ me.views.set(q,{now,opponent:o,meter:p.meter,contest:p.meter&&p.has?contestOf(p,o):null,shooting:p.has&&!!p.meter,vy:p.vy,defending:!!o.meter||!!b.shot,lob:lob?.lob&&lob.q===p?lob:null,marker:lob?.marker,ft:g,stage:g?.stage,pos:g?.pos,had:o.has&&o.y>=FLOOR-4&&o.protect<=0&&!o.dunking,
    touch:Math.hypot(h.x-b.x,h.y-b.y)<24,dx:o.x-p.x,dy:o.y-p.y,face:p.face});
- if(me.views.size>20)me.views.delete(me.views.keys().next().value);
+ if(me.views.size>28)me.views.delete(me.views.keys().next().value);
  const out={t:'s',q,fx,ack:me.ack,age:Math.round(now-me.gotAt),ms:Math.round(now)};
  if(!me.compact){out.s=netSerialize();return out}
  const data=me.sharedFrame||netFields(JSON.parse(netSerialize(true)));
@@ -10709,7 +10792,11 @@ function netUnpack(me,d){
      netTransport(me,{t:'keyAck',q:d.q}).catch(()=>{});
    }
    if(d.diff){
-     const base=me.keysRTC.get(d.ref);if(!base)return null;
+     const base=me.keysRTC.get(d.ref);if(!base){
+       const now=performance.now();
+       if(now>=(me.retryKeyAt||0)){me.retryKeyAt=now+200;me.room.send({t:'refreshBase',id:me.session}).catch(()=>{})}
+       return null
+     }
      me.base=base.map(row=>({...row}));
    }
  }
@@ -10734,13 +10821,15 @@ function netHostInput(me=net){
  const action=me.action={view:age>=0&&age<=270?view:null,age};
  if(e.jump&&!n.jump)me.heldStart={when:e.when,at:performance.now()};
  if(!e.jump&&n.jump&&me.heldStart){
+   action.releasing=true;
    const start=me.heldStart,held=e.when-start.when;
    if(Number.isFinite(held)&&held>0)action.adjust=clamp((held-(performance.now()-start.at))/1000,-.065,.065);
    // Compare the meter the guest saw with our simulated jump, never
    // accepting a client grade, outcome, or change to the buzzer clock.
    if(Number.isFinite(e.release)&&p.meter&&!p.meter.euro&&!st.ft&&view&&age<=270){
-     const limit=clamp(age*.0005,.012,.065);
-     action.releaseVy=e.release;action.limit=limit;
+     const limit=clamp(age*.0005+.001*Math.min(12,me.remoteJitter||0),.012,.065);
+     const observed=view.shooting?clamp(e.release,view.vy-PG*.035,view.vy+PG*.125):e.release;
+     action.releaseVy=observed;action.limit=limit;
    }
    me.heldStart=null;
  }
@@ -10755,14 +10844,14 @@ function netAction(p){
  return net?.role==='host'&&st?.p[1]===p?net.action:null;
 }
 function netInputChanged(){
- if(net?.role==='guest'&&net.started)netTick();
+ if(net?.role==='guest'&&net.started&&!net.recovering)netTick();
 }
 function netTick(me=net){
- if(!me||!me.started||!st||me.inFlight>=4)return;
+ if(!me||!me.started||!st||me.inFlight>=4||me.four&&net?.recovering)return;
  const now=performance.now();me.lastTick=now;
  if(me.four){
    if(!fourLive(me))return;
-   if(now-me.lastHeard>12000){netEnded('A player stopped responding.');return}
+   if(now-me.lastHeard>12000){fourHold(net);net.room.ws?.close();return}
    if(netDirect(me)){
      if(now-me.rtc.last>1200||me.role==='guest'&&now-me.rtc.lastState>1200)netDropRTC(me,true);
      else if(!me.rtc.keepAt||me.rtc.keepAt<now){me.rtc.keepAt=now+12000;fourSend(me,{t:'standby',id:me.session})}
@@ -10814,6 +10903,7 @@ function netMsg(d,me=net){
     }
     return;
   }
+  if(d.t==='refreshBase'&&me.role==='host'&&d.id===me.session){me.directBase=me.keyPending=me.patchBase=null;return}
   if(d.t==='keyAck'){
     if(netDirect(me)&&me.keyPending?.q===d.q){me.directBase=me.keyPending;me.keyPending=null}
     return;
@@ -10846,7 +10936,7 @@ function netMsg(d,me=net){
       const s=netUnpack(me,d);if(!s)return;
       const dn=performance.now();
       if(NETDBG.last)NETDBG.gap=Math.max(NETDBG.gap,dn-NETDBG.last);
-      NETDBG.last=dn;NETDBG.n++;NETDBG.bytes+=d.s?.length||me.room.lastBytes||0;
+      NETDBG.last=dn;NETDBG.n++;NETDBG.bytes+=d.s?.length||(d.fast?me.directBytes:me.room.lastBytes)||0;
       const gap=me.snapSeq?Math.max(0,d.q-me.snapSeq-1):0;
       me.loss=.94*me.loss+.06*Math.min(1,gap);
       me.snapSeq=d.q;netApply(s,d,dn);
@@ -10863,7 +10953,7 @@ function netMsg(d,me=net){
       const prev=me.inputs.at(-1);
       if(prev&&!actions.length&&!prev.actions.length&&prev.l===e.l&&prev.r===e.r&&prev.jump===e.jump&&prev.post===e.post)me.inputs.pop();
       me.inputs.push(e);
-      if(me.inputs.length>8)me.inputs.shift();
+      if(me.inputs.length>14){const i=me.inputs.findIndex((r,j,a)=>j>0&&!r.actions.length&&r.jump===a[j-1].jump&&r.post===a[j-1].post);me.inputs.splice(Math.max(i,0),1)}
     }
   }
 }
@@ -10877,6 +10967,8 @@ if(/[?&]debugnet/.test(location.search)){
   setInterval(()=>{
     const n=NETDBG.n-lastN;lastN=NETDBG.n;
     el.textContent=`snaps/s ${n}\navg KB ${n?(NETDBG.bytes/NETDBG.n/1024).toFixed(1):'-'}\nmax gap ms ${NETDBG.gap.toFixed(0)}\nrtt ms ${Math.round(net?.rtt||0)}  buffer ms ${Math.round(net?.delay||0)}`;
+    if(net?.started)el.textContent+=(net.links?.length?net.links:[net]).map(l=>
+      '\n'+(l.seat!=null?'P'+(l.seat+1)+' ':'')+(netDirect(l)?'direct':'relay')+' · '+Math.round(l.ping??l.rtt??0)+'ms · '+Math.round(l.remoteJitter??l.jitter??0)+'ms jitter · '+Math.round((l.remoteLoss??l.loss??0)*100)+'% gaps · '+(l.role==='host'?l.rate+' Hz target':(l.rollbacks||0)+' replays')).join('');
     NETDBG.gap=0;
   },1000);
 }
@@ -10946,6 +11038,18 @@ function netApply(s,d,now){
  if(match&&Math.hypot(hp.x-match.x,hp.y-match.y)<82){
    Object.assign(p,local);
    me.errX=hp.x-match.x;me.errY=hp.y-match.y;
+   // Roll back ordinary running to the acknowledged sample, then replay pending inputs.
+   // Never replay contacts, scoring, moves or audiovisual events on a client.
+   if(match.ground&&hp.y>=FLOOR&&now-match.t<240&&Math.abs(hp.vx-match.vx)>8){
+     let x=hp.x,vx=hp.vx,valid=true;
+     for(let i=me.hist.indexOf(match)+1;i<me.hist.length;i++){
+       const h=me.hist[i];
+       if(!h.ground||s.p.some(o=>o.idx!==hp.idx&&Math.abs(x-o.x)<48)){valid=false;break}
+       vx=groundVelocity({...p,vx,x},h.dir,h.dt,false);
+       x=clamp(x+vx*h.dt,68,courtW-68)
+     }
+     if(valid&&Number.isFinite(x)&&Math.abs(x-local.x)<65){me.errX=x-local.x;p.vx=vx;me.rollbacks=(me.rollbacks||0)+1}
+   }
    if(Math.abs(me.errX)<1.6)me.errX=0;
    if(Math.abs(me.errY)<2)me.errY=0;
    // Carry each correction into later history once, including pending movement.
@@ -10956,7 +11060,7 @@ function netApply(s,d,now){
    me.errX=me.errY=0;me.hist=[];
  }
  me.buf.push({t:stamp,arrival:now,spots:me.four?s.p.map(q=>[q.x,q.y]):null,x0:s.p[0].x,y0:s.p[0].y,x1:hp.x,y1:hp.y,
-   bx:s.ball.x,by:s.ball.y,vx:s.ball.vx,vy:s.ball.vy,owner:s.ball.owner,state:s.ball.state,scripted:!!netScripted(p)});
+   passLive:s.ball.state==='pass'&&s.duo?.flight?.t>0,passLeft:(s.duo?.flight?.dur||0)-(s.duo?.flight?.t||0),bx:s.ball.x,by:s.ball.y,vx:s.ball.vx,vy:s.ball.vy,owner:s.ball.owner,state:s.ball.state,scripted:!!netScripted(p)});
  if(me.buf.length>12)me.buf.shift();
  if(st.phase==='over'&&!me.over){me.over=true;me.four?fourEnd():netOnEnd(netResult())}
  else if(st.phase!=='over')me.over=false;
@@ -10999,7 +11103,7 @@ function netPredict(dt){
  if(p.meter||!inp.jump||!p.has||netScripted(p)||now>(me.earlyMeter?.until||0))me.earlyMeter=null;
  if(netScripted(p)){me.motion=null;return}
  netDribble(p,inp.r-inp.l,me,dt,now);
- const gain=1-Math.exp(-dt*17);
+ const gain=1-Math.exp(-dt*clamp(11+Math.hypot(me.errX,me.errY)*.27,11,26));
  const dx=me.errX*gain,dy=me.errY*gain;
  p.x+=dx;p.y=Math.min(FLOOR,p.y+dy);
  me.errX-=dx;me.errY-=dy;
@@ -11027,7 +11131,7 @@ function netPredict(dt){
    const shadow={...o,x:clamp(latest.x0+o.vx*lead,68,courtW-68)};
    if(Math.abs(shadow.x-p.x)<36)resolveGround(shadow,p,true);
  }
- me.hist.push({t:now,q:me.seq,x:p.x,y:p.y});
+ me.hist.push({t:now,q:me.seq,x:p.x,y:p.y,vx:p.vx,dir,dt,ground:p.y>=FLOOR&&!localDash&&!p.dash&&!p.handle&&!p.meter&&!p.fall});
  while(me.hist.length>1&&now-me.hist[0].t>650)me.hist.shift();
 }
 function netInterp(dt){
@@ -11060,7 +11164,7 @@ function netInterp(dt){
    }
  }else if(a.owner===c.owner&&a.state===c.state&&c.state===ball.state&&c.owner===b.at(-1).owner){
    ball.x=mix(a.bx,c.bx);ball.y=mix(a.by,c.by);
-   if(ball.state==='air'||ball.state==='loose'){
+   if(ball.state==='air'||ball.state==='loose'||ball.state==='pass'&&a.passLive&&c.passLive){
      const span=(c.t-a.t)/1000;
      // Cubic endpoint velocities preserve the apex. Do not curve through
      // an impact, the ground, or a change of possession.
@@ -11072,9 +11176,9 @@ function netInterp(dt){
        ball.x=arc(a.bx,c.bx,a.vx,c.vx);
        ball.y=Math.min(FLOOR-R,arc(a.by,c.by,a.vy,c.vy));
      }else if(a===c&&rt>c.t&&!st.hitstop&&st.phase==='play'){
-       const dt=Math.min(.024,(rt-c.t)/1000);
+       const dt=Math.min(ball.state==='pass'?Math.max(0,c.passLeft):1,clamp(.018+me.jitter*.0007,.018,.045),(rt-c.t)/1000);
        const nx=c.bx+c.vx*dt,ny=c.by+c.vy*dt+.5*G*dt*dt;
-       if(nx>56&&nx<744&&ny<FLOOR-R&&!hoops.some(h=>Math.abs(nx-h.x)<57&&ny<RIMY+54)){
+       if(nx>56&&nx<courtW-56&&ny<FLOOR-R&&!hoops.some(h=>Math.abs(nx-h.x)<57&&ny<RIMY+54)){
           ball.x=nx;ball.y=ny;
        }
      }
