@@ -1119,41 +1119,223 @@ const primeYears='2016 1962 2006 2013 2018 2016 2007 2024 1987 2009 2014 2017 19
     reach:Math.round(35+(+height-74)*.65),tkm:{}});
 });
 for(const c of CH){
- const [cut,beard,tint]=c.art.split(':');
  if(c.year){
-   const uniforms={Warriors:['1d428a','ffc72c'],Heat:['111111','ce1141'],Cavs:['6f263d','ffb81c'],Lakers:['fdb927','552583'],Magic:['0077c0','ffffff'],Raptors:['ce1141','ffffff'],Nets:['143e8c','ed174c'],Grizzlies:['5d76a9','fee28c'],Jazz:['512888','79c5eb'],Pelicans:['008ca8','fdb927'],Hornets:['00788c','ffffff'],Bucks:['175638','faf0cc']};
-   const colors=uniforms[c.team];
-   if(colors)KITS[c.look]=teamKit('#'+colors[0],'#'+colors[1]);
    if(c.name==='Kawhi Leonard')Object.assign(c.R,{mid:97,fin:97,three:89,pdef:97,reb:87,spd:89});
    if(c.name==='Stephen Curry')Object.assign(c.R,{three:99,stl:89,fin:93,spd:94,mid:96,hnd:99});
    if(c.name==='Nikola Jokić')c.R.sec=96;
  }
- const palette={chet:'#e5b58f',lamelo:'#cd956d',trae:'#c1875e',mitchell:'#74442e',edwards:'#673722',kyrie:'#885034',lebron:'#935739',curry:'#c88a5c',jordan:'#8d5536',wemby:'#a26a46',flagg:'#eab990',brunson:'#a16a49',george:'#935c3a',mpj:'#c18d64'};
- if(palette[c.look]){c.skin=palette[c.look];c.skin2=shade(c.skin,.82)}
- const hair=({blond:'#bb8a49',light:'#543323'})[tint]||'#201713';
- c.face={cut,beard,hair,shadow:shade(c.skin,.74),light:shade(c.skin,1.08),band:tint==='white',brow:c.look==='ad',
-   jaw:/O’Neal|James|Howard|Jokić|Garnett|Randle|Zion|Williamson|Dončić|Bird|Brown|Edwards|Duren|Robinson|Lowry|Brunson/.test(c.name)?1.08:
-   /Curry|Wembanyama|Holmgren|Durant|Maxey|Young|Iverson|Lillard|English|Nowitzki|Daniels/.test(c.name)?.87:.97,
-   nose:/Bird|Nowitzki|Jokić|Şengün|Wagner|Avdija|Chamberlain|Ewing/.test(c.name)?2.15:1.62};
 }
-// Roster order is also the saved card ID. Keep prime and current cuts separate.
-const hairCards=[
- 'bald recede curl twist fade taper taper short coils tousle shaved bald sweep part rows curlytop',
- 'locks rows twist coils braids wisps crop fade taper curls buzz curl taper locks twist curls',
- 'curl curls tied coils rows sweep twist braids curl rows fade rows crop short crop recede',
- 'recede taper flow sweep short buzz crop fade fro rows short fade fro short recede crop',
- 'bald fade buzz short short flat short mohawk part flat flat fro buzz fade fade braids',
- 'fro shaved short mullet flow tousle shaved flat twist sweep fade fade taper crop buzz fro',
- 'crop locks taper fro locks rows crop curl fade short flow shaved curl sweep short short',
- 'curl twist crop fade fade twist short crop curls twist bald part'
-].join(' ').split(' ');
-const hairTones={9:'#604432',12:'#603e28',13:'#54311e',15:'#39251e',25:'#392319',26:'#675344',31:'#3c2a20',37:'#73513a',50:'#bb8d52',51:'#644730',66:'#76604b',72:'#523b29',83:'#d1a65e',84:'#543827',85:'#624631',89:'#b88d61',93:'#382821',96:'#66432d',103:'#79462d',106:'#895a36',109:'#6b4c34',114:'#503624',120:'#c9a263',123:'#543728'};
-CH.forEach((c,i)=>{
- const f=c.face;
- f.cut=hairCards[i]||f.cut;f.hairTone=hairTones[i]||'#201815';
- f.texture=(i*17%11)/11;
- f.length=({16:15,29:12,39:14,57:11,79:12,97:18,100:16})[i]||9;
-});
+// The same saved roster slot identifies each look across both editions.
+// Rows: haircut, facial hair, complexion, jaw %, nose tenths, brow angle, uniform, optional band.
+{
+ const cards=`bald pencil 925739 101 18 12 chi
+recede full 925434 109 19 14 cav white
+curl full d69b6b 92 15 7 gsw
+twist chin b5754d 99 18 10 gsw
+fade goatee 74432c 105 18 11 mia
+coils trim 82492e 104 19 16 mia
+rows full 754129 103 17 15 cav
+curl chin 905538 95 16 8 cav
+coils full 905337 94 17 10 dal
+tousle none efba93 98 17 12 dal
+shaved chin 9d603c 95 17 16 gold
+bald goatee 76422b 111 20 10 gold
+sweep full ebb38e 108 18 9 lal
+part none f2bd96 92 17 8 lal
+rows point 925434 90 16 12 okc white
+curlytop point edb992 87 20 7 okc
+locks chin 955535 91 16 8 phi
+rows full 76422c 108 18 16 phi
+twist goatee 78462d 109 18 12 det
+curls full ba794e 100 18 9 det
+braids full 92583a 107 20 8 was white
+wisps point cf905e 88 16 10 was
+crop full df9e73 104 20 14 por
+fade full a36541 95 16 13 por
+taper trim 734027 107 18 15 min
+fringe chin e3ae7d 94 16 9 min
+buzz trim efbd99 111 21 5 den
+curls full bd8058 101 17 11 den
+coils chin b87850 87 17 9 sas
+locks trim 82492f 100 18 10 sas
+twist none 925334 97 17 11 hou
+curls trim e5aa80 100 20 8 hou
+curl goatee bc8056 98 17 10 atl
+curlytop none c89160 96 16 8 atl
+braids goatee aa6a44 109 17 14 nyk
+coils full b26f48 104 18 12 nyk
+rows chin c98a5d 103 17 11 orl
+sweep trim f0bd94 97 21 9 orl
+twist chin 905335 107 19 11 tor
+braids full 895033 100 17 13 tor
+curl trim d2996a 95 17 10 bkn
+rows full 76462f 109 18 14 bkn
+taper full c58a61 99 16 10 bos
+rows full a86844 96 16 12 bos
+taper goatee dca370 92 15 6 bay
+buzz split 874d31 105 21 12 phw
+fade goatee 854a2e 104 18 15 mia
+recede close 925334 108 19 13 mia white
+recede full 925434 109 19 15 wine
+taper close 935738 94 17 11 cle
+flow trim efbd92 93 21 8 dal
+sweep close ebb38e 108 18 10 dal
+short pencil 985936 102 18 6 gold
+buzz pencil 9d603c 95 17 16 gold
+recede point 764128 89 17 10 okc
+fade none a15b38 103 18 19 okc
+fro stache 884b31 98 17 8 phi80
+rows goatee ab6642 88 15 14 ai white
+short pencil 905435 96 17 6 det
+fade stache 7a432c 102 18 9 det
+fro stache 71402b 111 20 10 bullets
+short side 905535 104 19 12 bullets
+recede stache 884d31 100 17 8 rip
+crop close a46643 95 16 13 por
+bald point 75432b 104 17 18 pine
+fade none 734027 107 18 15 min
+buzz none efbd99 111 21 5 den
+short stache 955739 92 18 8 skyline
+short goatee 905236 102 18 7 sas
+flat none 74422a 110 19 15 sas
+fade stache 79442c 102 18 11 clutch
+mohawk long 7b442d 106 17 15 hou
+part none e6b38e 105 20 8 stl
+flat stache 915032 103 19 14 hawk
+flat stache 70402b 109 22 12 nyk
+fro chops 945636 99 18 8 nyk
+buzz goatee 76422b 111 20 10 magic
+fade chin 7b462b 109 18 12 magic
+fade close a05f3c 110 17 13 north
+rows goatee 895033 100 17 13 tor
+fro stache 884b31 98 17 8 aba
+shaved goatee cf966c 102 17 12 nj
+short goatee 71402b 101 19 11 bos
+mullet stache efbe95 107 21 5 bos
+flow none e9b68e 95 18 9 chi
+tousle none f1c099 91 18 13 chi
+shaved pencil 925739 101 18 12 chi
+flat pencil 81492e 98 22 12 chi
+twist chin 915335 95 17 11 cha
+sweep none efbd9b 106 17 7 cha
+fade close 764229 96 16 12 cha
+flat goatee 77422c 110 19 14 teal
+taper pencil c88b5d 91 16 9 ind
+crop full e3ad85 109 20 12 ind
+buzz none b16f46 88 19 11 pace
+fro stache 75422c 103 18 9 ind
+crop chin edb68f 94 17 13 mil
+locks close 8a5033 104 18 11 mil
+taper none 82492e 104 19 16 mil
+fro stache 995936 91 19 9 buck
+locks goatee 8b4f33 94 16 10 lac
+tied full 995936 90 17 8 lac
+crop close 9e5f3e 96 17 14 lob
+curl none de9868 108 18 12 lob
+fade trim ca895d 101 17 13 phx
+short goatee a66445 93 18 11 phx
+flow none ebb38a 93 20 10 sun
+shaved none 985637 111 19 14 sun
+curl close d59a6d 97 17 10 sac
+sweep full e7aa7e 107 19 11 sac
+short none 8e5135 105 19 10 roy
+short goatee 864c31 106 18 11 king
+curl none b8754f 107 17 11 mem
+twist chin 8c5137 98 16 11 mem
+crop full e2aa7e 110 21 8 grit
+buzz goatee 83492f 111 18 12 grit
+fade chin 73412b 112 19 13 nop
+fringe none 995939 93 16 11 nop
+short goatee 92583a 107 20 8 nop
+crop pencil 9e5f3e 96 17 14 noh
+curls none f1c397 98 19 8 uta
+twist trim 794329 103 18 11 uta
+bald stache 875032 110 20 14 peaks
+part none e9b186 96 18 8 jazz`.split('\n');
+ // Primary, trim, secondary, tailoring and optional dark number ink.
+ const uniforms={};
+ for(const row of `chi ce1141 ffffff 17171c classic
+cav 720e35 ffb81c 291730 panel
+gsw 1d428a ffc72c ffffff rails
+mia 151417 98002e f9a01b fire
+dal 00538c b8c4ca 002b5e arch
+gold fdb927 552583 ffffff rails 552583
+lal 552583 fdb927 17141d rails
+okc 007ac1 ffffff ef4c23 arc
+phi 1d428a ffffff ed174c dots
+det 1d42ba ed174c ffffff classic
+was 102849 e31837 ffffff belt
+por 17171a e03a3e ffffff sash
+min 0c2340 78beee 236192 belt
+den 0e2240 fec524 8b2131 arch
+sas 16161a c4ced4 ffffff classic
+hou ce1141 ffffff 16161a arc
+atl c8102e fdb927 191919 classic
+nyk 1d428a f58426 ffffff classic
+orl 006bb7 ffffff 111820 pins
+tor c8102e 17171b ffffff chevron
+bkn 101013 ffffff 82858c rails
+bos 007a33 ffffff 005322 classic
+bay 006bb6 ffc72c ffffff rails
+phw 22458f ffc440 ffffff classic
+wine 6f263d ffb81c 0b1e39 classic
+cle 762540 ffb81c 162c4c rails
+phi80 d41d35 ffffff 164390 classic
+ai 131419 e13437 d2aa54 arc
+bullets d72b39 ffffff 163a71 hoops
+rip 17171b e03a3e ffffff sash
+pine 0b4b84 1b2028 56ac54 forest
+skyline 1b386d ffc24c e35136 sky
+clutch c61e32 ffc52f ffffff classic
+stl c61b36 ffffff 243e76 classic
+hawk c8102e fdb927 ffffff wing
+magic 14151c ffffff 0086cb pins
+north ce1141 ffffff 17171b arc
+aba 194482 ffffff df2737 dots
+nj 00285e c4ced4 cd1041 arch
+cha 00788c ffffff 44266e pins
+teal 008997 392875 ffffff pins
+ind 002d62 ffc72c ffffff rails
+pace 032956 ffd520 ffffff wing
+mil 00471b eee1c6 3876a3 panel
+buck 21553c d52432 ffffff classic
+lac 12274b ffffff cf1d37 panel
+lob ed174c ffffff 006bb6 arc
+phx 341660 e56020 f9a01b streak
+sun 372269 f67d26 ffc338 streak
+sac 5a2d81 ffffff 1f2026 panel
+roy 204398 ffffff de343c classic
+king 432875 c4ced4 17171a arch
+mem 12173f 5d76a9 88b6dc panel
+grit 5d76a9 bcd7f2 0f213f arch
+nop 0c2340 b4975a e31837 arch
+noh 008ea4 fdb927 482779 pins
+uta 4e2886 89d4f0 ffffff mountain
+peaks 512888 70cadb ffffff mountain
+jazz 512888 ffb81c 008a68 classic`.split('\n')){
+   const [key,base,edge,detail,pattern,ink='ffffff']=row.split(' ');
+   const jersey='#'+base,trim='#'+edge,accent='#'+detail;
+   const reverse=ink==='ffffff'?jersey:'#'+ink;
+   uniforms[key]={
+    home:{jersey,short:jersey,trim,accent,pattern,stripe:trim,num:'#'+ink},
+    alt:{jersey:'#fafaf8',short:'#fafaf8',trim:reverse,accent:ink==='ffffff'?trim:jersey,pattern,stripe:reverse,num:reverse}
+   };
+ }
+ const tones={2:'302119',9:'604431',12:'62432e',13:'52301f',15:'39271d',21:'36251a',22:'32241e',25:'452b1e',26:'725948',27:'342118',31:'36251f',33:'452c1f',37:'795638',40:'362119',44:'32231b',50:'bf9054',51:'705039',66:'765d49',72:'563929',83:'d1a85f',84:'513325',85:'714f35',89:'b98b54',93:'36241b',96:'5d402c',103:'8a5434',106:'905f38',109:'674732',114:'483024',120:'c99e5a',123:'513523'};
+ const lengths={6:7,14:10,16:16,17:9,20:12,29:13,34:17,36:9,39:15,41:9,43:12,57:12,79:11,97:18,100:15};
+ CH.forEach((c,i)=>{
+   const [cut,beard,tone,width,profile,tilt,kit,band]=cards[i].split(' ');
+   const hair='#'+(tones[i]||'201917');
+   c.skin='#'+tone;c.skin2=shade(c.skin,.82);
+   c.face={cut,beard,hair,shadow:shade(c.skin,.74),light:shade(c.skin,1.08),
+     hairLight:shade(hair,1.34),beardTone:shade(hair,i===83?.86:.92),
+     band:!!band,brow:i===20||i===118,angle:+tilt/100,jaw:+width/100,nose:+profile/10,
+     flowLength:({50:8,84:11,106:6})[i]||9,
+     length:lengths[i]||9,texture:(i*17%11)/11,
+     volume:({5:.86,19:1.05,24:1.25,28:1.34,30:1.18,35:.89,56:1.03,60:.9,75:.82,80:1.12,99:.84,120:1.1})[i]||1};
+   KITS[c.look]=uniforms[kit];
+ });
+}
 // Creation grades by roster version. Use AST% leaders as anchors, then
 // estimate role and passing efficiency for seasons without a full stat line.
 // These are scouting grades, not claimed historical percentages.
@@ -4823,7 +5005,20 @@ function dropsThrough(b,h,py,px,pz,oldDip,dip){
  return Math.hypot(RIMH-rho,dy)>=R+RIM_RAD-.06
 }
 // The loose ball keeps its lane and spin until someone secures it.
+function settleShotDepth(b,dt,py){
+ let z=b.z||0,v=b.vz||0;
+ if(!z&&!v)return;
+ z+=v*dt;
+ const start=RIMY+NET_DEPTH+20,end=FLOOR-R-8;
+ if(b.vy>0&&b.y>start){
+   const p=clamp((py-start)/(end-start),0,1),u=clamp((b.y-start)/(end-start),0,1);
+   const ratio=u>=1?0:(1-sm(u))/Math.max(.000001,1-sm(p));
+   z*=ratio;v*=ratio
+ }
+ b.z=z;b.vz=v
+}
 function advanceDepth(b,dt,py){
+ if(st?.depthPlay===false)return settleShotDepth(b,dt,py);
  b.z=(b.z||0)+(b.vz||0)*dt;
  if(b.y>FLOOR-R-1&&b.vy>=0)b.vz=(b.vz||0)*Math.exp(-dt*2.5)
 }
@@ -5290,7 +5485,7 @@ function updateBall(dt,live){
       b.state='idle';b.acc=0;break
     }
     if(b.y>FLOOR-R){
-      if(Math.abs(b.z||0)>SIDE+9&&!b.sideExit){
+      if(st.depthPlay&&Math.abs(b.z||0)>SIDE+9&&!b.sideExit){
         if(live&&st.phase==='play'&&!st.ft&&!st.ftPending&&!b.shot?.scored&&!b.oob&&!b.oobSide){
           b.oobSide=b.sideExit=true;b.oobBy=st.lastHolder||b.shot?.by||st.p[0];
           if(b.shot)missBadges(b.shot);
@@ -5975,7 +6170,7 @@ function drawHalfBreak(){
        const ch=p.ch,kit=kitOf(p);
        ctx.save();ctx.translate(st.duo?222-58*j:199,-47);
        const scale=st.duo?2.47:2.98;ctx.scale(-scale,scale);ctx.translate(0,73);
-       panel(-13,-63,26,25,5,kit.jersey);panel(-6,-64,12,4,2,kit.trim);
+       jerseyArt(ctx,kit,kit.jersey,0);
        panel(-3,-67,6,5,1,ch.skin);drawHead(ctx,1,ch.look,ch.skin,false,ch.face);ctx.restore()
      });
      ctx.restore();
@@ -7678,6 +7873,9 @@ function softShadow(g,x,y,w,h,alpha){
 }
 // Render from the same depth used for contact and ball flight.
 function courtLayers(players){
+ if(!depthEnabled()){
+   return players.map(p=>({p,z:0,pose:{...courtPose(p),stageY:0,stageScale:1,spread:0}}))
+ }
  const rows=players.map(p=>{
    const pose=courtPose(p),z=laneY(p),scale=laneScale(laneZ(p));
    const stance=1-sm(clamp((FLOOR-p.y)/33,0,1));
@@ -8375,12 +8573,31 @@ function drawHead(g,f,look,skin,tongue,face,mood=null,motion=null,selection=fals
  g.save();g.translate(f,-73);g.scale(f,1);if(mood){g.rotate(mood.head);g.translate(1.45*mood.turn,0)}
  const dot=(x,y,r,color)=>{g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()};
  const bar=(x,y,w,h,r,color)=>{g.fillStyle=color;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()};
- const ink='#211813',cap=face.hairTone||hair;
+ const ink='#211813',cap=hair;
  g.save();if(motion)g.rotate(motion.sway);
- if(['flow','mullet','sweep'].includes(cut))bar(-10,-7,7,cut==='mullet'?17:cut==='flow'?14:9,3,cap);
+ if(cut==='flow'||cut==='mullet'){
+   const end=cut==='mullet'?11:face.flowLength;
+   g.fillStyle=cap;g.beginPath();g.moveTo(-5,-9);
+   g.bezierCurveTo(-12,-6,-8,end-4,-12,end-1);
+   g.quadraticCurveTo(-10,end+1,-8,end-1);g.lineTo(-9,end+1);
+   g.quadraticCurveTo(-3,end,0,2);g.fill();
+   if(!perf){
+     g.strokeStyle=face.hairLight;g.lineWidth=.72;g.beginPath();g.moveTo(-8,-5);
+     g.quadraticCurveTo(-7,end-3,-10,end-1.5);g.stroke()
+   }
+ }else if(cut==='sweep')bar(-9,-7,6,8,3,cap);
  if(['locks','rows','braids','tied'].includes(cut)){
    if(cut==='tied')dot(-9,-4,4,cap);
-   else for(let j=0;j<4;j++)bar(-11+j*1.65,-6,cut==='locks'?2.55:1.5,face.length+2+(j%2)*2,1,cap)
+   else{
+     const thick=cut==='locks'?2.55:cut==='braids'?2:1.4;
+     g.strokeStyle=cap;g.lineWidth=thick;g.lineCap='round';
+     for(let j=0;j<4;j++){
+       const end=face.length-5+(j%2)*1.7;
+       g.beginPath();g.moveTo(-5+j,-6);
+       g.quadraticCurveTo(-11.3+j*1.46,-4,-9.7+j*1.56,end);
+       g.stroke()
+     }
+   }
  }
  g.restore();
  if(!perf&&!selection){dot(0,0,10.4,outlineInk);bar(-6.8,-3.3,jaw*12.8+2.6,13.6,5,outlineInk)}
@@ -8402,16 +8619,23 @@ function drawHead(g,f,look,skin,tongue,face,mood=null,motion=null,selection=fals
    bar(-10,-7,low?4:5.6,cut==='shaved'?5:9,2,cap);
    if(cut==='fade'||cut==='taper'){g.globalAlpha*=.5;bar(-8,-7,4,7,1,cap)}
    g.restore();
-   if(cut==='flat')bar(-8,-12,15,7,1.4,cap);
+   if(cut==='flat'){
+     bar(-8,-12,15,7,1.4,cap);
+     if(!perf)bar(-7.2,-11.7,13,.85,.4,face.hairLight)
+   }
    const size=({fro:4.35,curl:2.15,curls:2.95,coils:3.25,curlytop:2.7,taper:1.35,twist:2,locks:2.35})[cut];
    if(size){
      for(let j=-4;j<=4;j++){
        const z=Math.sin(3*j+face.texture*8);
-       dot(j*(cut==='fro'?2.24:1.92),-8.65+.26*j*j+z*.55,size+.32*z,cap)
+       const x=j*(cut==='fro'?2.24:1.92),y=-8.65+.26*j*j+z*.55-(face.volume-1)*4;
+       dot(x,y,(size+.32*z)*face.volume,cap);
+       if(!perf&&j%2===0)dot(x-.38,y-size*.5,.55*face.volume,face.hairLight)
      }
      if(cut==='twist'||cut==='locks')for(let j=0;j<6;j++){
-       g.save();g.translate(-7+j*2.8,-8+Math.abs(j-2.5)*.8);g.rotate(.34*Math.sin(j*3.6+face.texture)+(motion?.sway||0));
-       bar(-1,-3,2.1,cut==='locks'?8+j%3:5+j%2,1,cap);g.restore()
+       g.save();g.translate(-7+j*2.8,-8+Math.abs(j-2.5)*.8);g.rotate(.55*Math.sin(j*3.6+face.texture*5)+(motion?.sway||0));
+       bar(-1,-4.2,2.1,cut==='locks'?8+j%3:6+j%2,1,cap);
+       if(!perf)bar(-.74,-3.7,.6,3.65,.3,face.hairLight);
+       g.restore()
      }
    }
    if(['flow','part','sweep','mullet','tousle'].includes(cut)){
@@ -8421,27 +8645,78 @@ function drawHead(g,f,look,skin,tongue,face,mood=null,motion=null,selection=fals
        bar(-2.5,-2.8,5.8,loose?7:5.3,2.6,cap);g.restore()
      }
      if(cut==='part')bar(-2,-9,.95,3,.45,shadow);
-     if(cut==='sweep')bar(-3,-11,9,4,2,cap)
+     if(cut==='sweep')bar(-3,-11,9,4,2,cap);
+     if(!perf){
+       g.save();g.beginPath();g.moveTo(-6,-7);
+       g.quadraticCurveTo(0,-11,5,-8.3);g.strokeStyle=face.hairLight;
+       g.lineWidth=.75;g.stroke();g.restore()
+     }
    }
-   if(cut==='mohawk')bar(-5,-13,11,9,4,cap);
+   if(cut==='mohawk'){
+     bar(-5,-12.5,11,8,3.2,cap);
+     for(let j=-2;j<=2;j++)dot(2.1*j,-11.7+.4*j*j,1.75,cap)
+   }
    if(rows){
-     g.lineWidth=.82;g.strokeStyle=shadow;
-     for(let j=0;j<4;j++){g.beginPath();g.moveTo(-8+j*2,-4);g.quadraticCurveTo(-6+j*2,-9,1+j*2,-6+j*.48);g.stroke()}
+     g.save();g.lineCap='round';
+     for(let j=0;j<4;j++){
+       const h=-3.25-j*1.23;
+       g.beginPath();g.moveTo(-8.8+j*.74,h+1.7);
+       g.quadraticCurveTo(-4.7+j,-8-j*1.62,6.9-j*.76,h-.8);
+       g.lineWidth=1.92;g.strokeStyle=cap;g.stroke();
+       if(!perf){g.lineWidth=.58;g.strokeStyle=shadow;g.stroke()}
+     }
+     if(cut==='braids')for(let j=0;j<3;j++){
+       g.beginPath();g.moveTo(-6+j*2,-6);
+       g.quadraticCurveTo(-10+j*1.35,-2,-8.8+j*1.65,face.length-6+(j%2)*1.6);
+       g.strokeStyle=cap;g.lineWidth=1.65;g.stroke()
+     }
+     g.restore()
+   }
+   if(cut==='fringe'){
+     for(let j=0;j<8;j++){
+       g.save();g.translate(-7.7+2.14*j,-8.5+.29*(j-3.5)**2);
+       g.rotate(.48*Math.cos(j*3.44+face.texture)+(motion?.sway||0));
+       bar(-1.25,-3,2.6,5+j%3,1.3,cap);
+       if(!perf)bar(-.85,-2.1,.62,2.6,.31,face.hairLight);
+       g.restore()
+     }
    }
    if(cut==='wisps')for(let j=0;j<6;j++)dot(-6+j*2.4,-8-j%2+.2*(j-2.5)**2,1.26,cap);
  }
  if(band){
-   bar(-8.6,-6,17,2.5,1,'#fff');
-   if(!perf)bar(-8.4,-4.3,16.6,.75,.32,'#b8cadb');
+   bar(-8.55,-6.6,17.1,2.45,1,'#fff');
+   if(!perf)bar(-8.4,-4.87,16.8,.72,.32,'#b8cadb');
    if(motion){g.save();g.translate(-8,-5);g.rotate(motion.sway*.9);bar(-2.25,-1,3,2.5,1,'#d7e3ee');g.restore()}
  }
- if(beard==='full'||beard==='long'){
-   bar(-6,-1,3.6,8,1.8,hair);bar(-5.5,4,13,beard==='long'?9:6,3.5,hair);
-   bar(2,4,5,1.45,.7,skin)
- }else if(beard==='trim')bar(-3,6,9,3,1.5,shadow);
- else if(beard==='goatee')bar(1.3,6,5.4,3.6,1.6,hair);
- if(!['none','trim'].includes(beard))bar(.8,3,6,1.35,.65,hair);
+ const facial=face.beardTone||hair;
+ const whiskers=['full','long','close','chops','trim'].includes(beard);
+ if(whiskers){
+   g.save();
+   if(beard==='trim')g.globalAlpha*=.42;
+   const base=beard==='long'?14:beard==='full'?10.8:9.2;
+   const chin=-5.5+12.8*jaw;
+   g.fillStyle=facial;g.beginPath();g.moveTo(-6.7,-1.7);
+   g.lineTo(-4.55,-1.4);g.quadraticCurveTo(-3,5.5,1.4,6.2);
+   g.quadraticCurveTo(4.5,7.4,chin,4.6);
+   g.quadraticCurveTo(chin+.9,base,3.2,base);
+   g.quadraticCurveTo(-5.9,base-.6,-6.7,3.6);g.fill();g.restore();
+   if(beard==='chops')bar(-6.6,-1.2,4.8,8.7,2,facial);
+ }
+ if(beard==='side')bar(-6,-3,2.6,8.5,1.2,facial);
+ if(beard==='goatee'||beard==='split'||beard==='chin'||beard==='point'){
+   const point=beard==='point'||beard==='split';
+   g.fillStyle=facial;g.beginPath();g.moveTo(beard==='goatee'?-.5:1.6,6.6);
+   g.quadraticCurveTo(4.3,7.4,6.9,5.9);g.quadraticCurveTo(7.1,9,point?4.2:3,point?11:9.8);
+   g.quadraticCurveTo(.8,9.2,beard==='goatee'?-.5:1.6,6.6);g.fill();
+   if(beard==='split')bar(3.6,8.3,.7,1.8,.3,shadow);
+ }
+ if(!['none','side','trim','chin'].includes(beard)){
+   const thickness=beard==='pencil'?.8:beard==='stache'||beard==='split'?1.8:1.15;
+   bar(beard==='stache'?-.6:.85,3,beard==='stache'?8:6.2,thickness,.6,facial);
+ }
+ if(!mood&&!tongue&&!motion?.focus&&!motion?.gasp)bar(3.2,4.95,3.2,.69,.34,ink);
  dot(turned?-7.1:-6.4,1,2.1,skin);
+ if(!perf)dot(turned?-7.35:-6.65,1.2,.91,shadow);
  if(turned){
    // Keep the far eye foreshortened, sharing the existing blink and gaze.
    const shut=motion?.blink||mood?.kind==='nightnight';
@@ -8459,13 +8734,13 @@ function drawHead(g,f,look,skin,tongue,face,mood=null,motion=null,selection=fals
    else{
      dot(3.7,-.95,1.95,'#fff');dot(3.77+motion.gazeX,-.95+motion.gazeY,1.12,ink)
    }
-   g.save();g.translate(3,-4+(motion.gasp?-.56:motion.focus?.35:0));g.rotate(motion.focus?.17:0);
+   g.save();g.translate(3,-4+(motion.gasp?-.56:motion.focus?.35:0));g.rotate(face.angle+(motion.focus?.1:0));
    bar(brow?-4:-1.7,0,brow?7:5,brow?2:1.12,.56,ink);g.restore();
    if(motion.gasp&&!tongue)bar(3.2,3.6,3.6,2.25,1.1,ink);
    else if(motion.focus)bar(2.8,4.1,3.8,.85,.4,ink)
  }else{
    dot(3.7,-.95,1.95,'#fff');dot(4.4,-.95,1.15,ink);
-   bar(brow?-1:1.3,-4,brow?7:5,brow?2:1.12,.56,ink)
+   g.save();g.translate(3,-4);g.rotate(face.angle);bar(brow?-4:-1.7,0,brow?7:5,brow?2:1.12,.56,ink);g.restore()
  }
  if(mood&&mood.energy>.25){
    const k=mood.kind;
@@ -8545,7 +8820,7 @@ function smoothPose(p){
   return move?{...s,movingJumper:true}:s;
 }
 function kitOf(p){
-  if(p.slot!=null)return {jersey:p.idx?'#1574b4':'#e76a1d',short:p.idx?'#123a70':'#9a3414',trim:'#fff3dd',num:'#fff',stripe:'#ffedc8'};
+  if(p.slot!=null)return {jersey:p.idx?'#1574b4':'#e76a1d',short:p.idx?'#123a70':'#9a3414',trim:'#fff3dd',num:'#fff',stripe:'#ffedc8',pattern:KITS[p.ch.look]?.home.pattern,accent:p.idx?'#103a73':'#9b3416'};
   const l=p.ch.look;
   if(l)return KITS[l][p.ch.alt?'alt':'home'];
   return {jersey:p.ch.col,trim:null,num:null,short:'#17212b',stripe:null};
@@ -8713,8 +8988,8 @@ function paintLeg(g,p,kit,hx,hy,x,y,near,footPitch,walking){
  const f=p.face,dx=x-hx,dy=y-hy,length=Math.max(1,Math.hypot(dx,dy));
  const bend=Math.min(walking?3.2:6,Math.max(0,26-length)*(walking?.39:.48));
  const kneeX=hx+dx*.51+f*bend*dy/length,kneeY=hy+dy*.51-f*bend*dx/length;
- const base=near?p.ch.skin:celTones(p.ch.skin).far;
  const tone=celTones(p.ch.skin);
+ const base=near?p.ch.skin:(depthEnabled()?tone.far:tone.shade);
  tapered(g,hx,hy,kneeX,kneeY,5.45,4.42,outlineInk);joint(g,kneeX,kneeY,4.42,outlineInk);
  tapered(g,kneeX,kneeY,x,y,4.43,3.4,outlineInk);
  tapered(g,hx,hy,kneeX,kneeY,4.1,3.1,base);joint(g,kneeX,kneeY,3.1,base);
@@ -8865,15 +9140,65 @@ function jerseyArt(ctx,kit,color,flutter,turn=0){
     ctx.restore();
 
   }
-  if(kit.trim){
-    ctx.fillStyle=shoulderTrim(kit.trim);
-    ctx.fillRect(-12,-63,24,3);ctx.fillRect(-12,-60,3,8);ctx.fillRect(9,-60,3,8)
+  if(!kit.trim)return;
+  const edge=kit.trim, accent=kit.accent||edge, kind=kit.pattern;
+  ctx.save();
+  ctx.beginPath();ctx.roundRect(-12,-63,24,29,[6,6,0,0]);ctx.clip();
+  const rect=(x,y,w,h,col)=>{ctx.fillStyle=col;ctx.fillRect(x,y,w,h)};
+  const sew=(col,w,...v)=>{
+    ctx.strokeStyle=col;ctx.lineWidth=w;
+    ctx.beginPath();ctx.moveTo(v[0],v[1]);
+    for(let i=2;i<v.length;i+=2)ctx.lineTo(v[i],v[i+1]);
+    ctx.stroke()
+  };
+  ctx.lineJoin='round';ctx.lineCap='butt';
+  if(kind==='pins'){
+    ctx.save();ctx.globalAlpha*=.58;
+    for(let x=-10;x<=10;x+=4)rect(x-.32,-63,.64,29,edge);
+    ctx.restore()
   }
-  if(!perf){
-    ctx.strokeStyle=shoulderTrim(kit.trim)||kit.short;ctx.lineWidth=1.6;
-    ctx.beginPath();ctx.arc(turn*1.65,-63,5.5,0,PI);ctx.stroke();
-    ctx.fillStyle=kit.trim||kit.short;ctx.fillRect(-12,-52,1.2,18);ctx.fillRect(10.8,-52,1.2,18)
+  if(!perf)for(const side of [-1,1]){
+    const x=11*side;
+    if(kind==='arc'||kind==='fire'||kind==='arch'){
+      ctx.beginPath();ctx.moveTo(x,-55);ctx.quadraticCurveTo(side*(kind==='arch'?4:6),-45,side*11,-34);
+      ctx.lineWidth=3.5;ctx.strokeStyle=edge;ctx.stroke();
+      ctx.lineWidth=1.45;ctx.strokeStyle=accent;ctx.stroke()
+    }else if(kind==='panel'||kind==='forest'||kind==='dots'){
+      rect(side<0?-12:8.6,-55,3.4,21,edge);
+      if(kind==='dots')for(let y=-51;y<-34;y+=5)sew(accent,1.45,x-1.7,y,x+.7,y);
+      else if(kind==='forest')for(let y=-51;y<-34;y+=4)sew(accent,1.4,x-2,y,x-1,y-2,x,y);
+      else rect(side<0?-9.6:8.6,-55,1,21,accent)
+    }else{
+      rect(side<0?-12:10.7,-56,1.3,22,edge);
+      if(kind==='rails')rect(side<0?-10.7:9.4,-56,1.3,22,accent)
+    }
   }
+  if(kind==='sash'||kind==='wing'||kind==='streak'){
+    const y=kind==='sash'?-39:-46;
+    sew(edge,5,-13,y,13,-57);sew(accent,1.45,-13,y+2,13,-55);
+    if(kind==='streak')for(let j=0;j<3;j++)sew(accent,1,-12,-40+j*2,3-j*3,-46+j*3)
+  }else if(kind==='chevron'){
+    sew(edge,5,-13,-56,0,-49,13,-56);sew(accent,1,-13,-53,0,-46,13,-53)
+  }else if(kind==='belt'||kind==='hoops'){
+    rect(-12,-56,24,4.6,edge);rect(-12,-51.4,24,1.3,accent);
+    if(kind==='hoops'){rect(-12,-44,24,5,edge);rect(-12,-39,24,2,accent)}
+  }else if(kind==='mountain'){
+    sew(accent,5,-14,-49,-7,-55,-3,-52,3,-57,14,-49);
+    sew(edge,3,-14,-45,-7,-51,-3,-48,3,-53,14,-45)
+  }else if(kind==='sky'){
+    ['#dd393a','#f38c2d','#ffcc42','#52a85d','#499bda','#6553a0'].forEach((v,i)=>rect(-12,-55+1.45*i,24,1.5,v));
+    if(!perf)for(let i=-10;i<=10;i+=3)rect(i,-51+(i*i%5),2.6,7,color)
+  }
+  for(const x of [-12,12]){
+    ctx.beginPath();ctx.ellipse(x,-59,3.7,7,0,0,Math.PI*2);
+    ctx.strokeStyle=accent;ctx.lineWidth=2.55;ctx.stroke();
+    ctx.strokeStyle=edge;ctx.lineWidth=1.45;ctx.stroke()
+  }
+  ctx.beginPath();ctx.arc(turn*1.65,-64,5.6,0,Math.PI);
+  ctx.strokeStyle=accent;ctx.lineWidth=3.4;ctx.stroke();
+  ctx.strokeStyle=edge;ctx.lineWidth=1.75;ctx.stroke();
+  rect(-12,-35.3,24,1.3,accent);
+  ctx.restore()
 }
 function paintPlayer(p,ctx,pose,mirror=false){
   if(!mirror&&!p._ghost)drawContestRing(p);
@@ -8884,7 +9209,7 @@ function paintPlayer(p,ctx,pose,mirror=false){
   const hp=pz.hip||0;
   const stageY=pz.stageY??laneY(p);
   const depthScale=pz.stageScale??laneScale(laneZ(p));
-  const turned=!perf&&!p.demo;
+  const turned=depthEnabled()&&!perf&&!p.demo;
   const layupAnim=p.anim&&LAYUPS.some(q=>q[0]===p.anim.n);
   const tongue=p.ch.look==='jordan'&&(!!p.dunking||layupAnim||(p.anim&&p.anim.n==='shrug'));
   ctx.save();
@@ -8952,7 +9277,7 @@ function paintPlayer(p,ctx,pose,mirror=false){
       brushCord(brush,p,pz,x*.7,-56+(y+56)*.7,4);
       brushCord(brush,p,pz,x*.37,-56+(y+56)*.37,4)
     }
-    if(!perf){paintReach(ctx,p,x,y,col===skin?skin:celTones(skin).far,kit,col===skin,turned?f*(col===skin?-5.8:5.8):0);return}
+    if(!perf){paintReach(ctx,p,x,y,col===skin?skin:(depthEnabled()?celTones(skin).far:celTones(skin).shade),kit,col===skin,turned?f*(col===skin?-5.8:5.8):0);return}
     ctx.strokeStyle=col;ctx.lineWidth=5;ctx.beginPath();
     ctx.moveTo(0,-56);ctx.lineTo(x,y);ctx.stroke()
   }
@@ -8965,7 +9290,8 @@ function paintPlayer(p,ctx,pose,mirror=false){
   }
   const behind=(p.passArm>0&&!p.has&&p.delivery==='wrap')||(p.dunking?.lob&&pz.back)||p.previewPose?.back||(p.anim?.finish&&getPose(p)?.back);
   const grip=perf?null:gripPoint(p,pz);
-  const farGrip=behind||!!(grip&&handling(p)&&handleFrame(p).behind);
+  const backDribble=grip&&handling(p)&&handleFrame(p).behind;
+  const farGrip=behind||(depthEnabled()&&backDribble);
   if(farGrip){
     if(grip)reach(grip[0],grip[1],skin2);
     else arm(pz.a1,skin2,pz.L1)
@@ -8981,7 +9307,9 @@ function paintPlayer(p,ctx,pose,mirror=false){
     ctx.fillStyle=kit.num;ctx.font='700 15px Barlow Condensed, Arial Narrow, sans-serif';
     ctx.save();
     if(turned){ctx.translate(2.1*f,0);ctx.transform(.91,-.032*f,0,1,0,0)}
-    ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText(p.ch.number||'23',0,-40,turned?18:24);ctx.restore();
+    ctx.textAlign='center';ctx.textBaseline='alphabetic';const digits=p.ch.number||'23',width=turned?16:18;
+    if(!perf){ctx.strokeStyle=kit.jersey;ctx.lineWidth=2.65;ctx.lineJoin='round';ctx.strokeText(digits,0,-40,width)}
+    ctx.fillText(digits,0,-40,width);ctx.restore();
   }
   if(nearLeg){
     // Show the near knee over the body on high steps. The shorts cover the hip.
@@ -8997,7 +9325,9 @@ function paintPlayer(p,ctx,pose,mirror=false){
   }
   if(kit.stripe){ctx.fillStyle=kit.stripe;ctx.fillRect(f>0?-12:9,-34,3,10)}
   if(!perf&&kit.trim){
-    ctx.fillStyle=kit.trim;ctx.fillRect(-12,-25.4,24,1)
+    ctx.fillStyle=kit.trim;ctx.fillRect(-12,-25.4,24,1);
+    ctx.fillStyle=kit.accent||kit.trim;ctx.fillRect(-12,-26.6,24,1.2);
+    ctx.fillRect(f>0?-9:7.9,-34,1.1,8)
   }
   if(perf&&!kit.trim){ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(-12,-35,24,2)}
   ctx.restore();
@@ -9005,7 +9335,7 @@ function paintPlayer(p,ctx,pose,mirror=false){
   const lookingAway=p.passArm>.065&&!p.has&&p.delivery==='lookAway';
   drawHead(ctx,lookingAway?-f:f,p.ch.look,skin,tongue,p.ch.face,mood,pz.motion,false,turned);
   if(grip){
-    if(!farGrip)reach(grip[0],grip[1],skin)
+    if(!farGrip)reach(grip[0],grip[1],backDribble?skin2:skin)
   }else if(handling(p)){
     // Straight arm in the original silhouette. Follow the ball without extending through the floor.
     const ball=handleFrame(p);
@@ -9398,7 +9728,7 @@ function teamPlate(index,x,win){
    panel(15,y+5,51,51,7,'#294964');
    ctx.save();ctx.beginPath();ctx.roundRect(15,y+5,51,51,7);ctx.clip();
    ctx.translate(40.5,y+31);ctx.scale(1.74,1.74);ctx.translate(0,73);
-   panel(-13,-63,26,25,5,kit.jersey);panel(-6,-64,12,4,2,kit.trim);
+   jerseyArt(ctx,kit,kit.jersey,0);
    panel(-3,-67,6,5,1,c.skin);drawHead(ctx,1,c.look,c.skin,false,c.face);ctx.restore();
    cardText(c.name.toUpperCase(),76,y+20,w-135,win?23:19,'#f6f9ff','left');
    cardText(p.seat<0?'CPU':'P'+(p.seat+1),w-20,y+20,35,11,accent,'right',true);
@@ -9430,7 +9760,7 @@ function playerPlate(p,x,y,win=false){
  panel(10,10,66,66,11,'#203e59','#365b77');
  ctx.save();ctx.beginPath();ctx.roundRect(10,10,66,66,11);ctx.clip();
  ctx.translate(43,44);ctx.scale(2.16,2.16);ctx.translate(0,73);
- panel(-13,-63,26,25,5,kit.jersey);panel(-6,-64,12,4,2,kit.trim);
+ jerseyArt(ctx,kit,kit.jersey,0);
  panel(-3,-67,6,5,1,c.skin);drawHead(ctx,win||!p.idx?1:-1,c.look,c.skin,false,c.face);ctx.restore();
  const label=win?'WINNER':st.two?'PLAYER '+(p.idx+1):p.idx?'CPU':'YOU';
  panel(87,11,65,17,8.5,win?'#543b20':'#104348');
@@ -9651,7 +9981,7 @@ function draw(){
      }
    }
    const planes=[{z:-RIMH,basket:false},{z:RIMH,basket:true},{z:ballZ,ball:true}];
-   for(let i=0;i<players.length;i++)planes.push({z:laneZ(players[i]),i});
+   for(let i=0;i<players.length;i++)planes.push({z:depthEnabled()?laneZ(players[i]):0,i});
    planes.sort((a,b)=>a.z-b.z);
    for(const layer of planes){
      if(layer.ball){drawBall();continue}
@@ -10490,6 +10820,19 @@ function duoLabel(p){
 }
 
 const releases=[
+ ['3.2','Court movement',[
+  ['Movement options','2D is the default. Switch to the 2.5D beta in Settings to move between the sidelines. Your choice saves automatically.'],
+  ['Classic 2D','Classic controls, side-view players and level footwork return. Depth misses settle back into your lane for rebounds and never trigger a sideline call.'],
+  ['2.5D controls','Move with WASD, the arrow keys or the touch stick. Shoot and jump have separate buttons. Choose Classic in Controls to keep your old jump and fake keys.'],
+  ['Court depth','New floor markings show the lanes and three-point arcs. Players turn slightly toward the camera, with layered limbs, staggered feet and shadows beneath their shoes.'],
+  ['Wing shots','Shots and dunks aim toward the hoop from either wing. Your takeoff position determines shot distance and whether a basket counts for three.'],
+  ['Defense','Line up with the ball to steal, contest or block. Players in different lanes can pass each other. Either defender in 2v2 can block a shot.'],
+  ['Passing and rebounds','Lead teammates across the floor and cut into passing lanes to intercept lobs. In 2.5D, rebounds carry toward either sideline and an out-of-bounds bounce stops play.'],
+  ['CPU spacing','Ball handlers look for open lanes, teammates spread out and defenders follow cuts across the court.'],
+  ['Shot clock','Every 1v1 and 2v2 match uses a 15-second shot clock. Practice stays untimed.'],
+  ['Saved matches','Resume in the same movement mode with players and the ball in their saved lanes.'],
+  ['Online play','The host chooses the movement mode. Lane positions sync across 1v1 and 2v2 rooms.'],
+ ]],
  ['3.1','Practice gym',[
   ['Open gym','Choose a player and practice freely in an empty gym. Chase your rebound or let the ball come back to you. Track field goals, inside finishes, midrange shots, threes and your streak above the court.'],
   ['Court audio','Different sounds for glancing rim hits, hard misses, rattles, glass and net contact. Shoe squeaks follow your cuts and stops. Chants build in close games and the crowd reacts to shots at the horn.'],
